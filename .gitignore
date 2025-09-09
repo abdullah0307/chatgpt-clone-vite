@@ -77,3 +77,4 @@ wheels/
 .installed.cfg
 *.egg
 PIPFILE.lock
+.vercel

@@ -537,27 +537,41 @@ export default function App() {
             setConversations(conversationsWithoutMessages);
             console.log('📝 Conversations set in state:', conversationsWithoutMessages.length);
             
-            // Only load messages for the first conversation if it exists
+            // Check for saved conversation ID in localStorage
+            const savedConversationId = localStorage.getItem(`lastConversationId_${user.id}`);
+            let targetConversation = null;
+            
             if (conversationsWithoutMessages.length > 0) {
-              const firstConv = conversationsWithoutMessages[0];
-              console.log('💬 Loading messages for first conversation:', firstConv.id);
-              setCurrentConversationId(firstConv.id);
+              // Try to find the saved conversation, fallback to first conversation
+              if (savedConversationId) {
+                targetConversation = conversationsWithoutMessages.find(conv => conv.id === savedConversationId);
+                console.log('💾 Saved conversation found:', !!targetConversation, 'ID:', savedConversationId);
+              }
               
-              // Load messages for the current conversation only
+              // If no saved conversation or saved one doesn't exist, use first conversation
+              if (!targetConversation) {
+                targetConversation = conversationsWithoutMessages[0];
+                console.log('📝 Using first conversation as fallback:', targetConversation.id);
+              }
+              
+              console.log('💬 Loading messages for target conversation:', targetConversation.id);
+              setCurrentConversationId(targetConversation.id);
+              
+              // Load messages for the target conversation only
               try {
                 const { data: messagesData } = await measureAsyncOperation(
-                  () => db.getConversationMessages(firstConv.id),
+                  () => db.getConversationMessages(targetConversation.id),
                   'Load current conversation messages'
                 );
-                console.log('💬 Messages loaded for conversation:', firstConv.id, 'Count:', messagesData?.length || 0);
+                console.log('💬 Messages loaded for conversation:', targetConversation.id, 'Count:', messagesData?.length || 0);
                 
                 setConversations(prev => prev.map(conv => 
-                  conv.id === firstConv.id 
+                  conv.id === targetConversation.id 
                     ? { ...conv, messages: messagesData || [] }
                     : conv
                 ));
               } catch (error) {
-                console.error(`❌ Error loading messages for conversation ${firstConv.id}:`, error);
+                console.error(`❌ Error loading messages for conversation ${targetConversation.id}:`, error);
               }
             } else {
               console.log('🆕 No conversations found, creating new chat...');
@@ -785,6 +799,13 @@ export default function App() {
 
       setConversations(prev => [conversationWithMessages, ...prev]);
       setCurrentConversationId(createdConv.id);
+      
+      // Save new conversation to localStorage
+      if (userId) {
+        localStorage.setItem(`lastConversationId_${userId}`, createdConv.id);
+        console.log('💾 Saved new conversation ID to localStorage:', createdConv.id);
+      }
+      
       setSidebarOpen(false);
       
       // Clear any previous errors on success
@@ -816,9 +837,15 @@ export default function App() {
       }
     }
     
+    // Save selected conversation to localStorage
+    if (user?.id) {
+      localStorage.setItem(`lastConversationId_${user.id}`, conversationId);
+      console.log('💾 Saved conversation ID to localStorage:', conversationId);
+    }
+    
     setCurrentConversationId(conversationId);
     setSidebarOpen(false);
-  }, [conversations, measureAsyncOperation]);
+  }, [conversations, measureAsyncOperation, user]);
 
   const handleDeleteConversation = useCallback(async (conversationId) => {
     if (conversations.length <= 1) return;
@@ -847,6 +874,12 @@ export default function App() {
 
   const handleLogout = useCallback(async () => {
     try {
+      // Clear saved conversation from localStorage
+      if (user?.id) {
+        localStorage.removeItem(`lastConversationId_${user.id}`);
+        console.log('🗑️ Cleared saved conversation ID from localStorage');
+      }
+      
       await signOut();
       setConversations([]);
       setCurrentConversationId(null);
@@ -854,7 +887,7 @@ export default function App() {
     } catch (error) {
       console.error('Error signing out:', error);
     }
-  }, [signOut]);
+  }, [signOut, user]);
 
   if (isLoading) {
     console.log('🔄 App: Showing initial loading screen - isLoading:', isLoading);

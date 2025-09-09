@@ -21,111 +21,63 @@ export const AuthProvider = ({ children }) => {
 
   // Initialize auth state and set up listener
   useEffect(() => {
-    console.log('🔐 Auth useEffect: Initializing auth state...');
+    console.log('🔧 Auth useEffect: Initializing auth state...');
+    setLoading(true);
     
-    // Get current user on mount
     const getCurrentUser = async () => {
+      console.log('👤 Auth: Getting current user...');
       try {
-        console.log('🔐 Auth: Setting loading to true, getting current user...');
-        setLoading(true)
+        const { data: { user }, error } = await supabase.auth.getUser();
+        console.log('👤 Auth: Current user result - user:', !!user, 'error:', !!error);
         
-        const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser()
-        console.log('🔐 Auth: getUser result - user:', !!currentUser, 'error:', !!userError);
-        
-        // Handle session missing error gracefully - this is normal when not logged in
-        if (userError && userError.message?.includes('Auth session missing')) {
-          console.log('🔐 Auth: Session missing (normal when not logged in)');
-          setUser(null)
-          setError(null) // Clear any previous errors
-          return
+        if (error) {
+          console.error('❌ Auth: Session error:', error);
+          setUser(null);
+          setLoading(false);
+          return;
         }
         
-        if (userError) throw userError
-        
-        if (currentUser) {
-          console.log('🔐 Auth: Current user found, fetching profile for:', currentUser.id);
-          // Get user profile if user exists
-          const { data: profile, error: profileError } = await supabase
-            .from('user_profiles')
-            .select('*')
-            .eq('id', currentUser.id)
-            .maybeSingle()
-          
-          console.log('🔐 Auth: Profile fetch result - profile:', !!profile, 'error:', !!profileError);
-          
-          setUser({
-            id: currentUser.id,
-            email: currentUser.email,
-            name: profile?.name || currentUser.user_metadata?.name || 'User',
-            emailConfirmed: !!currentUser.email_confirmed_at
-          })
-          console.log('🔐 Auth: User set in state');
+        if (user) {
+          console.log('✅ Auth: User found, setting user directly without profile fetch');
+          // Set user directly without profile fetch to avoid blocking
+          setUser(user);
         } else {
-          console.log('🔐 Auth: No current user found');
-          setUser(null)
+          console.log('🚫 Auth: No user found');
+          setUser(null);
         }
-        
-        setError(null) // Clear any previous errors on successful operation
-        console.log('🔐 Auth: getCurrentUser completed successfully');
-      } catch (err) {
-        console.error('🔐 Auth: Error getting current user:', err)
-        setError(err.message)
-        setUser(null) // Ensure user is null on error
+      } catch (error) {
+        console.error('❌ Auth: Error getting current user:', error);
+        setUser(null);
       } finally {
-        console.log('🔐 Auth: Setting loading to false');
-        setLoading(false)
+        console.log('✅ Auth: Setting loading to false');
+        setLoading(false);
       }
-    }
+    };
     
-    getCurrentUser()
+    getCurrentUser();
     
-    // Set up auth state change listener
-    console.log('🔐 Auth: Setting up auth state change listener');
+    console.log('👂 Auth: Setting up auth state change listener...');
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        console.log('🔐 Auth: State change event:', event, 'session:', !!session);
-        setLoading(true)
+        console.log('🔄 Auth: State change event:', event, 'session:', !!session);
         
-        try {
-          if (event === 'SIGNED_IN' && session?.user) {
-            // Get user profile when signed in
-            const { data: profile } = await supabase
-              .from('user_profiles')
-              .select('*')
-              .eq('id', session.user.id)
-              .maybeSingle()
-            
-            setUser({
-              id: session.user.id,
-              email: session.user.email,
-              name: profile?.name || session.user.user_metadata?.name || 'User',
-              emailConfirmed: !!session.user.email_confirmed_at
-            })
-          } else if (event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED' && !session) {
-            setUser(null)
-          }
-          
-          setError(null)
-        } catch (err) {
-          // Handle auth session errors gracefully
-          if (err.message?.includes('Auth session missing')) {
-            setUser(null)
-            setError(null)
-          } else {
-            console.error('Auth state change error:', err)
-            setError(err.message)
-            setUser(null)
-          }
-        } finally {
-          setLoading(false)
+        if (event === 'SIGNED_IN' && session?.user) {
+          console.log('✅ Auth: User signed in');
+          setUser(session.user);
+        } else if (event === 'SIGNED_OUT') {
+          console.log('🚫 Auth: User signed out');
+          setUser(null);
         }
+        
+        console.log('✅ Auth: Setting loading to false after state change');
+        setLoading(false);
       }
-    )
+    );
     
-    // Cleanup subscription on unmount
     return () => {
-      subscription?.unsubscribe()
-    }
+      console.log('🧹 Auth: Cleaning up auth state listener');
+      subscription.unsubscribe();
+    };
   }, [])
   
   // Sign up function
