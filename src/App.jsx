@@ -765,9 +765,18 @@ export default function App() {
   }, [conversations, currentConversationId, user]);
 
   const handleNewChat = useCallback(async (userId = user?.id) => {
+    console.log('🆕 Creating new chat - user:', !!user, 'userId:', userId, 'user.id:', user?.id);
+    
     if (!userId) {
-      console.error('Cannot create conversation: User ID is missing');
+      console.error('❌ Cannot create conversation: User ID is missing');
       setLoadingError('Authentication required to create conversations');
+      return;
+    }
+
+    // Verify authentication state before creating conversation
+    if (!user) {
+      console.error('❌ Cannot create conversation: User object is missing');
+      setLoadingError('Please sign in to create conversations');
       return;
     }
 
@@ -777,6 +786,7 @@ export default function App() {
     };
 
     try {
+      console.log('🔄 Attempting to create conversation with userId:', userId);
       const { data: createdConv, error } = await db.createConversation(userId, newConversation);
       if (error) {
         console.error('Error creating conversation:', error);

@@ -7,7 +7,13 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Missing Supabase environment variables')
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true
+  }
+})
 
 // Add this line to fix the import error
 export const auth = supabase.auth
@@ -157,6 +163,15 @@ export const db = {
   },
 
   createConversation: async (userId, conversationData) => {
+    console.log('🔄 DB: Creating conversation for user:', userId);
+    
+    // Ensure we have a valid session before making the request
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      console.error('❌ DB: No active session for conversation creation');
+      return { data: null, error: { message: 'No active authentication session' } };
+    }
+    
     const { data, error } = await supabase
       .from('conversations')
       .insert({
@@ -167,6 +182,13 @@ export const db = {
       })
       .select()
       .single()
+    
+    if (error) {
+      console.error('❌ DB: Error creating conversation:', error);
+    } else {
+      console.log('✅ DB: Conversation created successfully:', data?.id);
+    }
+    
     return { data, error }
   },
 

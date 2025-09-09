@@ -27,22 +27,35 @@ export const AuthProvider = ({ children }) => {
     const getCurrentUser = async () => {
       console.log('👤 Auth: Getting current user...');
       try {
-        const { data: { user }, error } = await supabase.auth.getUser();
-        console.log('👤 Auth: Current user result - user:', !!user, 'error:', !!error);
+        // Get both user and session to ensure proper authentication
+        const { data: { user }, error: userError } = await supabase.auth.getUser();
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         
-        if (error) {
-          console.error('❌ Auth: Session error:', error);
+        console.log('👤 Auth: Current user result - user:', !!user, 'session:', !!session, 'userError:', !!userError, 'sessionError:', !!sessionError);
+        
+        if (userError || sessionError) {
+          // Only log as error if it's not just a missing session (which is normal for logged out users)
+          if (userError?.message !== 'Auth session missing!' && sessionError?.message !== 'Auth session missing!') {
+            console.error('❌ Auth: Session error:', userError || sessionError);
+          } else {
+            console.log('ℹ️ Auth: No active session (user not logged in)');
+          }
           setUser(null);
           setLoading(false);
           return;
         }
         
-        if (user) {
-          console.log('✅ Auth: User found, setting user directly without profile fetch');
-          // Set user directly without profile fetch to avoid blocking
-          setUser(user);
+        if (user && session) {
+          console.log('✅ Auth: User and session found, user ID:', user.id);
+          // Ensure the user object has all necessary properties
+          const authenticatedUser = {
+            ...user,
+            access_token: session.access_token,
+            refresh_token: session.refresh_token
+          };
+          setUser(authenticatedUser);
         } else {
-          console.log('🚫 Auth: No user found');
+          console.log('🚫 Auth: No user or session found');
           setUser(null);
         }
       } catch (error) {
@@ -59,14 +72,28 @@ export const AuthProvider = ({ children }) => {
     console.log('👂 Auth: Setting up auth state change listener...');
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        console.log('🔄 Auth: State change event:', event, 'session:', !!session);
+        console.log('🔄 Auth: State change event:', event, 'session:', !!session, 'user:', !!session?.user);
         
         if (event === 'SIGNED_IN' && session?.user) {
-          console.log('✅ Auth: User signed in');
-          setUser(session.user);
+          console.log('✅ Auth: User signed in, user ID:', session.user.id);
+          // Include session tokens for proper RLS authentication
+          const authenticatedUser = {
+            ...session.user,
+            access_token: session.access_token,
+            refresh_token: session.refresh_token
+          };
+          setUser(authenticatedUser);
         } else if (event === 'SIGNED_OUT') {
           console.log('🚫 Auth: User signed out');
           setUser(null);
+        } else if (event === 'TOKEN_REFRESHED' && session?.user) {
+          console.log('🔄 Auth: Token refreshed, updating user');
+          const authenticatedUser = {
+            ...session.user,
+            access_token: session.access_token,
+            refresh_token: session.refresh_token
+          };
+          setUser(authenticatedUser);
         }
         
         console.log('✅ Auth: Setting loading to false after state change');
