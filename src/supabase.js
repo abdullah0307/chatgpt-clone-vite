@@ -1,0 +1,213 @@
+import { createClient } from '@supabase/supabase-js'
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error('Missing Supabase environment variables')
+}
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+// Add this line to fix the import error
+export const auth = supabase.auth
+
+// Enhanced Auth Service
+export class AuthService {
+  static async signUp(email, password, name) {
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { name },
+          // Disable email confirmation for development
+          emailRedirectTo: undefined
+        }
+      })
+      
+      if (error) throw error
+      
+      // Create user profile and await its completion
+      if (data.user) {
+        try {
+          // FIXED: Await profile creation and only pass valid fields
+          await this.createUserProfile(data.user.id, { name })
+          console.log('User profile created successfully during signup')
+        } catch (profileError) {
+          console.error('Failed to create user profile during signup:', profileError.message)
+          // We still continue with signup even if profile creation fails
+        }
+      }
+      
+      // For development: if user exists but isn't confirmed, treat as success
+      if (data.user && !data.user.email_confirmed_at) {
+        console.log('User created but email not confirmed - this is normal in development')
+      }
+      
+      return { user: data.user, session: data.session }
+    } catch (error) {
+      throw new Error(error.message || 'Signup failed')
+    }
+  }
+
+  static async signIn(email, password) {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      })
+      
+      if (error) throw error
+      return { user: data.user, session: data.session }
+    } catch (error) {
+      throw new Error(error.message || 'Login failed')
+    }
+  }
+
+  static async signOut() {
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) throw error
+    } catch (error) {
+      throw new Error(error.message || 'Logout failed')
+    }
+  }
+
+  static async getCurrentUser() {
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser()
+      if (error) throw error
+      return user
+    } catch (error) {
+      console.error('Error getting current user:', error)
+      return null
+    }
+  }
+
+  // supabase.js
+  static async getUserProfile(userId) {
+    try {
+      const { data, error } = await supabase
+        .from('user_profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();           // <- safer than .single() during first run
+
+      if (error) {
+        // Undefined table => Postgres code 42P01
+        if (error.code === '42P01') {
+          throw new Error('Table "user_profiles" does not exist. Run the SQL migration.');
+        }
+        // 0 rows is fine; just return null
+        if (error.code !== 'PGRST116') throw error;
+      }
+      return { data };
+    } catch (error) {
+      console.error('Error getting user profile:', error);
+      return { data: null, error };
+    }
+  }
+
+
+  static async createUserProfile(userId, profileData) {
+    try {
+      console.log('Creating user profile for:', userId, profileData)
+      
+      const { data, error } = await supabase
+        .from('user_profiles')
+        .insert({
+          id: userId,
+          ...profileData,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+      
+      if (error) {
+        console.error('Database error creating user profile:', error)
+        throw error
+      }
+      
+      console.log('User profile created successfully:', data)
+      return data
+    } catch (error) {
+      console.error('Error creating user profile:', error)
+      throw error
+    }
+  }
+
+  static onAuthStateChange(callback) {
+    return supabase.auth.onAuthStateChange(callback)
+  }
+}
+
+// Database helpers remain the same
+export const db = {
+  getUserProfile: async (userId) => {
+    return await AuthService.getUserProfile(userId);
+  },
+  
+  getUserConversations: async (userId) => {
+    const { data, error } = await supabase
+      .from('conversations')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+    return { data, error }
+  },
+
+  createConversation: async (userId, conversationData) => {
+    const { data, error } = await supabase
+      .from('conversations')
+      .insert({
+        user_id: userId,
+        ...conversationData,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      })
+      .select()
+      .single()
+    return { data, error }
+  },
+
+  updateConversation: async (conversationId, updates) => {
+    const { data, error } = await supabase
+      .from('conversations')
+      .update({
+        ...updates,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', conversationId)
+    return { data, error }
+  },
+
+  deleteConversation: async (conversationId) => {
+    const { error } = await supabase
+      .from('conversations')
+      .delete()
+      .eq('id', conversationId)
+    return { error }
+  },
+
+  getConversationMessages: async (conversationId) => {
+    const { data, error } = await supabase
+      .from('messages')
+      .select('*')
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true })
+    return { data, error }
+  },
+
+  createMessage: async (conversationId, messageData) => {
+    const { data, error } = await supabase
+      .from('messages')
+      .insert({
+        conversation_id: conversationId,
+        ...messageData,
+        created_at: new Date().toISOString()
+      })
+      .select()
+      .single()
+    return { data, error }
+  }
+}
