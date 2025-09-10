@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, lazy, Suspense, memo, useCallback, useMemo } from "react";
 import { Send, Eye, EyeOff, User, Mail, Lock, Plus, MessageSquare, Menu, X, Edit3, Trash2, ChevronDown, LogOut, Settings, UserCircle } from "lucide-react";
 import { db } from './supabase';
-import { useAuth } from './hooks/useAuth';
+import { useAuth } from './hooks/useAuth.jsx';
 import { ThemeProvider } from './hooks/useTheme';
 import { usePerformance, useComponentPerformance } from './hooks/usePerformance';
 import AuthScreen from './components/AuthScreen';
@@ -81,7 +81,22 @@ function UserProfileDropdown({ user, onLogout }) {
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors duration-200"
       >
-        <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-full flex items-center justify-center text-white text-sm font-semibold">
+        {user?.profile_picture_url ? (
+          <img 
+            src={user.profile_picture_url} 
+            alt="Profile" 
+            className="w-8 h-8 rounded-full object-cover border-2 border-gray-200"
+            onError={(e) => {
+              e.target.style.display = 'none';
+              e.target.nextSibling.style.display = 'flex';
+            }}
+          />
+        ) : null}
+        <div 
+          className={`w-8 h-8 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-full flex items-center justify-center text-white text-sm font-semibold ${
+            user?.profile_picture_url ? 'hidden' : ''
+          }`}
+        >
           {getInitials(user?.name || user?.email || 'User')}
         </div>
         <div className="hidden md:block text-left">
@@ -102,7 +117,22 @@ function UserProfileDropdown({ user, onLogout }) {
           {/* User Info */}
           <div className="px-4 py-3 border-b border-gray-100">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-full flex items-center justify-center text-white font-semibold">
+              {user?.profile_picture_url ? (
+                <img 
+                  src={user.profile_picture_url} 
+                  alt="Profile" 
+                  className="w-10 h-10 rounded-full object-cover border-2 border-gray-200"
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    e.target.nextSibling.style.display = 'flex';
+                  }}
+                />
+              ) : null}
+              <div 
+                className={`w-10 h-10 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-full flex items-center justify-center text-white font-semibold ${
+                  user?.profile_picture_url ? 'hidden' : ''
+                }`}
+              >
                 {getInitials(user?.name || user?.email || 'User')}
               </div>
               <div className="flex-1 min-w-0">

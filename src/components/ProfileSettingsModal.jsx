@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
-import { X, User, Camera, Save } from 'lucide-react';
-import { useAuth } from '../hooks/useAuth';
+import { X, User, Camera, Save, Upload, Loader2 } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth.jsx';
+import { storage } from '../supabase';
 
 const ProfileSettingsModal = ({ isOpen, onClose }) => {
-  const { user, updateProfile, loading } = useAuth();
+  const { user, updateProfile, refreshUser, loading } = useAuth();
   const [formData, setFormData] = useState({
     name: user?.name || '',
-    profilePicture: user?.profilePicture || ''
+    profilePicture: user?.profile_picture_url || ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -23,10 +26,29 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
     if (success) setSuccess('');
   };
 
+  const validateForm = () => {
+    const errors = [];
+    
+    if (!formData.name.trim()) {
+      errors.push('Display name is required');
+    } else if (formData.name.trim().length < 2) {
+      errors.push('Display name must be at least 2 characters long');
+    } else if (formData.name.trim().length > 50) {
+      errors.push('Display name must be less than 50 characters');
+    } else if (!/^[a-zA-Z0-9\s._-]+$/.test(formData.name.trim())) {
+      errors.push('Display name can only contain letters, numbers, spaces, dots, underscores, and hyphens');
+    }
+    
+    return errors;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) {
-      setError('Name is required');
+    
+    // Validate form
+    const validationErrors = validateForm();
+    if (validationErrors.length > 0) {
+      setError(validationErrors.join('. '));
       return;
     }
 
@@ -37,8 +59,12 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
     try {
       await updateProfile({
         name: formData.name.trim(),
-        profilePicture: formData.profilePicture.trim()
+        profile_picture_url: formData.profilePicture.trim()
       });
+      
+      // Refresh user data to update UI immediately
+      await refreshUser();
+      
       setSuccess('Profile updated successfully!');
       setTimeout(() => {
         setSuccess('');
@@ -51,12 +77,85 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
     }
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files[0];
-    if (file) {
-      // For now, we'll just show a placeholder message
-      // In a real app, you'd upload to a storage service
-      setError('File upload feature coming soon! Please use a URL for now.');
+    if (!file) return;
+
+    // Clear previous messages
+    setError('');
+    setSuccess('');
+    
+    // Validate file before upload
+    const validation = storage.validateImage(file);
+    if (!validation.isValid) {
+      setError(validation.error);
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadProgress(0);
+
+    try {
+      // Simulate upload progress
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => {
+          if (prev >= 90) {
+            clearInterval(progressInterval);
+            return 90;
+          }
+          return prev + 10;
+        });
+      }, 100);
+
+      // Delete old profile image if exists
+      if (user?.profile_picture_url && user.profile_picture_url.includes('profile-images/')) {
+        await storage.deleteProfileImage(user.profile_picture_url);
+      }
+
+      // Upload new image
+      const uploadResult = await storage.uploadProfileImage(user.id, file);
+      
+      clearInterval(progressInterval);
+      setUploadProgress(100);
+
+      if (!uploadResult.success) {
+        throw new Error(uploadResult.error);
+      }
+
+      // Update form data with new image URL
+      setFormData(prev => ({
+        ...prev,
+        profilePicture: uploadResult.url
+      }));
+
+      setSuccess('Image uploaded successfully! Don\'t forget to save your changes.');
+      
+      // Reset progress after a delay
+      setTimeout(() => {
+        setUploadProgress(0);
+      }, 1000);
+
+    } catch (err) {
+      console.error('Upload error:', err);
+      
+      // Provide specific error messages for common issues
+      let errorMessage = 'Failed to upload image';
+      if (err.message.includes('row-level security policy')) {
+        errorMessage = 'Storage permissions not configured. Please check the Supabase setup guide.';
+      } else if (err.message.includes('Authentication required')) {
+        errorMessage = 'Please log in again to upload images.';
+      } else if (err.message.includes('File too large')) {
+        errorMessage = 'Image file is too large. Please use an image under 5MB.';
+      } else if (err.message.includes('Invalid file type')) {
+        errorMessage = 'Please use a valid image format (JPEG, PNG, or WebP).';
+      } else {
+        errorMessage = `Upload failed: ${err.message}`;
+      }
+      
+      setError(errorMessage);
+      setUploadProgress(0);
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -111,22 +210,48 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
                   placeholder="Enter image URL"
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
-                <div className="flex items-center gap-2">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                    id="profile-upload"
-                  />
-                  <label
-                    htmlFor="profile-upload"
-                    className="flex items-center gap-1 px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 rounded cursor-pointer transition-colors"
-                  >
-                    <Camera className="h-3 w-3" />
-                    Upload
-                  </label>
-                  <span className="text-xs text-gray-500">or use URL above</span>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                      id="profile-upload"
+                      disabled={isUploading || isSubmitting}
+                    />
+                    <label
+                      htmlFor="profile-upload"
+                      className={`flex items-center gap-1 px-3 py-1 text-xs rounded cursor-pointer transition-colors ${
+                        isUploading || isSubmitting
+                          ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                          : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                      }`}
+                    >
+                      {isUploading ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Camera className="h-3 w-3" />
+                      )}
+                      {isUploading ? 'Uploading...' : 'Upload'}
+                    </label>
+                    <span className="text-xs text-gray-500">or use URL above</span>
+                  </div>
+                  
+                  {/* Upload Progress Bar */}
+                  {isUploading && uploadProgress > 0 && (
+                    <div className="w-full bg-gray-200 rounded-full h-1.5">
+                      <div 
+                        className="bg-blue-600 h-1.5 rounded-full transition-all duration-300 ease-out"
+                        style={{ width: `${uploadProgress}%` }}
+                      ></div>
+                    </div>
+                  )}
+                  
+                  {/* File Requirements */}
+                  <p className="text-xs text-gray-400">
+                    Max 5MB • JPEG, PNG, WebP • Recommended: 400x400px
+                  </p>
                 </div>
               </div>
             </div>
@@ -173,7 +298,7 @@ const ProfileSettingsModal = ({ isOpen, onClose }) => {
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || loading}
+              disabled={isSubmitting || loading || isUploading}
               className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {isSubmitting ? (

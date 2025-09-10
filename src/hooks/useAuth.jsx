@@ -183,15 +183,29 @@ export const AuthProvider = ({ children }) => {
     setError(null)
     
     try {
+      // Clear any existing session data before signing in
+      await supabase.auth.signOut({ scope: 'local' })
+      
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password
       })
       
-      if (signInError) throw signInError
+      if (signInError) {
+        console.error('Sign in error:', signInError)
+        throw signInError
+      }
       
-      return data
+      // Verify session was established
+      if (data.session && data.user) {
+        console.log('Sign in successful, user ID:', data.user.id)
+        // The auth state change listener will handle setting the user
+        return data
+      } else {
+        throw new Error('Failed to establish session')
+      }
     } catch (err) {
+      console.error('Sign in failed:', err)
       setError(err.message)
       throw err
     } finally {
@@ -209,24 +223,37 @@ export const AuthProvider = ({ children }) => {
     try {
       // Use signOut with scope: 'global' to ensure proper cleanup
       const { error: signOutError } = await supabase.auth.signOut({ scope: 'global' })
+      
+      // Always clear browser storage regardless of signOut result
+      clearBrowserStorage()
+      
       if (signOutError) {
         // Handle specific error cases
         if (signOutError.message?.includes('Auth session missing')) {
           // Session already cleared, treat as success
+          console.log('Session already cleared, logout successful')
           setUser(null)
           return
         }
         throw signOutError
       }
-      // User will be set to null by the auth state change listener
+      
+      // Explicitly set user to null to ensure immediate UI update
+      setUser(null)
+      console.log('Logout successful, user state cleared')
+      
     } catch (err) {
       // Handle network errors gracefully
       if (err.name === 'AbortError' || err.message?.includes('ERR_ABORTED')) {
         // Request was aborted, but still clear local state
         console.warn('Logout request aborted, clearing local session')
+        clearBrowserStorage()
         setUser(null)
       } else {
         console.error('Logout error:', err)
+        // Still clear storage even on error to prevent auth conflicts
+        clearBrowserStorage()
+        setUser(null)
         setError(err.message)
       }
     } finally {
@@ -245,30 +272,102 @@ export const AuthProvider = ({ children }) => {
       if (userError) throw userError
       if (!currentUser) throw new Error('No authenticated user found')
       
+      // Validate profile data
+      if (!profileData.name || profileData.name.trim().length < 2) {
+        throw new Error('Display name must be at least 2 characters long')
+      }
+      
+      if (profileData.name.trim().length > 50) {
+        throw new Error('Display name must be less than 50 characters')
+      }
+      
+      if (!/^[a-zA-Z0-9\s._-]+$/.test(profileData.name.trim())) {
+        throw new Error('Display name can only contain letters, numbers, spaces, dots, underscores, and hyphens')
+      }
+      
       // Update user_profiles table
       const { error: updateError } = await supabase
         .from('user_profiles')
         .upsert({
           id: currentUser.id,
-          name: profileData.name,
+          name: profileData.name.trim(),
           profile_picture: profileData.profilePicture || null,
           updated_at: new Date().toISOString()
         })
       
-      if (updateError) throw updateError
+      if (updateError) {
+        console.error('Database update error:', updateError)
+        throw new Error(`Failed to update profile: ${updateError.message}`)
+      }
       
-      // Update local user state
+      // Fetch updated profile to ensure consistency
+      const { data: updatedProfile, error: fetchError } = await supabase
+        .from('user_profiles')
+        .select('*')
+        .eq('id', currentUser.id)
+        .single()
+      
+      if (fetchError) {
+        console.warn('Could not fetch updated profile:', fetchError)
+      }
+      
+      // Update local user state with the latest data
       setUser(prev => ({
         ...prev,
-        name: profileData.name,
-        profilePicture: profileData.profilePicture
+        name: updatedProfile?.name || profileData.name.trim(),
+        profilePicture: updatedProfile?.profile_picture || profileData.profilePicture,
+        // Store additional profile data
+        profile: {
+          ...prev?.profile,
+          name: updatedProfile?.name || profileData.name.trim(),
+          profile_picture: updatedProfile?.profile_picture || profileData.profilePicture,
+          updated_at: updatedProfile?.updated_at || new Date().toISOString()
+        }
       }))
+      
+      console.log('Profile updated successfully:', {
+        name: profileData.name.trim(),
+        profilePicture: profileData.profilePicture
+      })
       
       return { success: true }
     } catch (err) {
       console.error('Error updating profile:', err)
       setError(err.message)
       throw err
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Function to refresh user data
+  const refreshUser = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      
+      const { data: { user }, error: userError } = await supabase.auth.getUser()
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+      
+      if (userError || sessionError) {
+        console.log('No active session during refresh')
+        setUser(null)
+        return
+      }
+      
+      if (user && session) {
+        const authenticatedUser = {
+          ...user,
+          access_token: session.access_token,
+          refresh_token: session.refresh_token
+        }
+        setUser(authenticatedUser)
+      } else {
+        setUser(null)
+      }
+    } catch (error) {
+      console.error('Error refreshing user:', error)
+      setUser(null)
     } finally {
       setLoading(false)
     }
@@ -282,6 +381,7 @@ export const AuthProvider = ({ children }) => {
     signUp,
     signOut,
     updateProfile,
+    refreshUser,
     clearError: () => setError(null)
   }
   

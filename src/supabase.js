@@ -233,3 +233,179 @@ export const db = {
     return { data, error }
   }
 }
+
+// Storage helpers for profile image management
+export const storage = {
+  // Upload profile image to Supabase Storage
+  uploadProfileImage: async (userId, file) => {
+    try {
+      // Check if user is authenticated
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) {
+        throw new Error('User must be authenticated to upload images');
+      }
+
+      // Validate file
+      const validation = storage.validateImage(file)
+      if (!validation.isValid) {
+        throw new Error(validation.error)
+      }
+
+      // Compress image if needed
+      const processedFile = await storage.compressImage(file)
+      
+      // Generate unique filename with user ID path
+      const fileExt = file.name.split('.').pop()
+      const fileName = `${user.id}-${Date.now()}.${fileExt}`
+      const filePath = `${user.id}/${fileName}`
+
+      // Upload to Supabase Storage with proper headers
+      const { data, error } = await supabase.storage
+        .from('profile-images')
+        .upload(filePath, processedFile, {
+          cacheControl: '3600',
+          upsert: true,
+          contentType: processedFile.type
+        })
+
+      if (error) {
+        console.error('Storage upload error:', error);
+        throw new Error(`Upload failed: ${error.message}`);
+      }
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from('profile-images')
+        .getPublicUrl(data.path)
+
+      return {
+        success: true,
+        url: publicUrl,
+        path: data.path
+      }
+    } catch (error) {
+      console.error('Error uploading profile image:', error)
+      return {
+        success: false,
+        error: error.message
+      }
+    }
+  },
+
+  // Delete old profile image
+  deleteProfileImage: async (imagePath) => {
+    try {
+      if (!imagePath) return { success: true }
+      
+      // Check if user is authenticated
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) {
+        console.warn('User not authenticated for image deletion');
+        return { success: false, error: 'Authentication required' };
+      }
+      
+      // Extract the file path from URL or use as-is if it's already a path
+      let filePath = imagePath;
+      if (imagePath.includes('/storage/v1/object/public/')) {
+        // Extract path from public URL
+        const urlParts = imagePath.split('/storage/v1/object/public/profile-images/');
+        if (urlParts.length > 1) {
+          filePath = urlParts[1];
+        }
+      } else if (imagePath.startsWith('profile-images/')) {
+        // Remove the bucket prefix if present
+        filePath = imagePath.replace('profile-images/', '');
+      }
+      
+      // Ensure the file belongs to the current user
+      if (!filePath.startsWith(user.id + '/')) {
+        console.warn('User attempting to delete file not owned by them');
+        return { success: false, error: 'Unauthorized file access' };
+      }
+      
+      const { error } = await supabase.storage
+        .from('profile-images')
+        .remove([filePath])
+
+      if (error) {
+        console.error('Error deleting image:', error);
+        return { success: false, error: error.message };
+      }
+      
+      return { success: true }
+    } catch (error) {
+      console.error('Error deleting profile image:', error)
+      return { success: false, error: error.message }
+    }
+  },
+
+  // Validate image file
+  validateImage: (file) => {
+    const maxSize = 5 * 1024 * 1024 // 5MB
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
+    
+    if (!file) {
+      return { isValid: false, error: 'No file selected' }
+    }
+    
+    if (!allowedTypes.includes(file.type)) {
+      return { 
+        isValid: false, 
+        error: 'Invalid file type. Please upload JPEG, PNG, or WebP images only.' 
+      }
+    }
+    
+    if (file.size > maxSize) {
+      return { 
+        isValid: false, 
+        error: 'File size too large. Please upload images smaller than 5MB.' 
+      }
+    }
+    
+    return { isValid: true }
+  },
+
+  // Compress image before upload
+  compressImage: async (file, maxWidth = 400, quality = 0.8) => {
+    return new Promise((resolve) => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      const img = new Image()
+      
+      img.onload = () => {
+        // Calculate new dimensions
+        const ratio = Math.min(maxWidth / img.width, maxWidth / img.height)
+        const newWidth = img.width * ratio
+        const newHeight = img.height * ratio
+        
+        // Set canvas dimensions
+        canvas.width = newWidth
+        canvas.height = newHeight
+        
+        // Draw and compress
+        ctx.drawImage(img, 0, 0, newWidth, newHeight)
+        
+        canvas.toBlob(
+          (blob) => {
+            resolve(new File([blob], file.name, {
+              type: file.type,
+              lastModified: Date.now()
+            }))
+          },
+          file.type,
+          quality
+        )
+      }
+      
+      img.src = URL.createObjectURL(file)
+    })
+  },
+
+  // Get public URL for stored image
+  getPublicUrl: (path) => {
+    const { data } = supabase.storage
+      .from('profile-images')
+      .getPublicUrl(path)
+    return data.publicUrl
+  }
+}
