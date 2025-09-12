@@ -13,21 +13,24 @@ const PreferencesModal = ({ isOpen, onClose }) => {
       name: 'Light',
       description: 'Clean and bright interface',
       icon: Sun,
-      preview: 'bg-white border-gray-200 text-gray-900'
+      preview: 'bg-white border-gray-200 text-gray-900',
+      gradient: 'from-blue-50 to-white'
     },
     {
       id: 'dark',
       name: 'Dark',
       description: 'Easy on the eyes in low light',
       icon: Moon,
-      preview: 'bg-gray-900 border-gray-700 text-white'
+      preview: 'bg-slate-900 border-slate-700 text-white',
+      gradient: 'from-slate-900 to-slate-800'
     },
     {
       id: 'system',
       name: 'System',
-      description: 'Matches your device settings',
+      description: 'Matches your device settings automatically',
       icon: Monitor,
-      preview: 'bg-gradient-to-r from-white to-gray-900 border-gray-400 text-gray-600'
+      preview: 'bg-gradient-to-r from-white via-gray-100 to-slate-800 border-gray-400 text-gray-700',
+      gradient: 'from-blue-50 via-white to-slate-900'
     }
   ];
 
@@ -35,13 +38,21 @@ const PreferencesModal = ({ isOpen, onClose }) => {
     setSelectedTheme(themeId);
   };
 
-  const handleSave = () => {
-    setTheme(selectedTheme);
-    setSuccess('Theme updated successfully!');
-    setTimeout(() => {
-      setSuccess('');
-      onClose();
-    }, 1500);
+  const handleSave = async () => {
+    try {
+      await setTheme(selectedTheme);
+      setSuccess('Theme updated successfully!');
+      setTimeout(() => {
+        setSuccess('');
+        onClose();
+      }, 1500);
+    } catch (error) {
+      console.error('Failed to update theme:', error);
+      setSuccess('Failed to update theme. Please try again.');
+      setTimeout(() => {
+        setSuccess('');
+      }, 3000);
+    }
   };
 
   const handleCancel = () => {

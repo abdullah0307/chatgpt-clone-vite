@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { useAuth } from './useAuth';
 
 const ThemeContext = createContext();
 
@@ -11,8 +12,10 @@ export const useTheme = () => {
 };
 
 export const ThemeProvider = ({ children }) => {
+  const { user, updateThemePreference } = useAuth();
   const [theme, setTheme] = useState(() => {
-    // Get theme from localStorage or default to 'system'
+    // Get theme from localStorage or default to 'system' on initial load
+    // User theme preference will be synced via useEffect after user loads
     const savedTheme = localStorage.getItem('chatgpt-clone-theme');
     return savedTheme || 'system';
   });
@@ -38,21 +41,38 @@ export const ThemeProvider = ({ children }) => {
   const applyTheme = (themeToApply) => {
     const root = document.documentElement;
     
+    // Remove all theme classes first
+    root.classList.remove('dark', 'light');
+    
+    // Apply the appropriate theme class
     if (themeToApply === 'dark') {
       root.classList.add('dark');
-      root.classList.remove('light');
     } else {
       root.classList.add('light');
-      root.classList.remove('dark');
     }
+    
+    // Update body background for seamless theme transition
+    document.body.style.backgroundColor = themeToApply === 'dark' ? '#0f172a' : '#ffffff';
     
     setActualTheme(themeToApply);
   };
 
   // Function to update theme
-  const updateTheme = (newTheme) => {
+  const updateTheme = async (newTheme) => {
     setTheme(newTheme);
-    localStorage.setItem('chatgpt-clone-theme', newTheme);
+    
+    // Save to database if user is authenticated, otherwise use localStorage
+    if (user && updateThemePreference) {
+      try {
+        await updateThemePreference(newTheme);
+      } catch (error) {
+        console.error('Failed to save theme preference to database:', error);
+        // Fallback to localStorage if database update fails
+        localStorage.setItem('chatgpt-clone-theme', newTheme);
+      }
+    } else {
+      localStorage.setItem('chatgpt-clone-theme', newTheme);
+    }
     
     let themeToApply;
     if (newTheme === 'system') {
@@ -87,6 +107,17 @@ export const ThemeProvider = ({ children }) => {
     }
   }, [theme]);
 
+  // Sync theme with user preference when user changes
+  useEffect(() => {
+    if (user?.theme_preference && user.theme_preference !== theme) {
+      setTheme(user.theme_preference);
+    } else if (!user && theme !== 'system') {
+      // If user logs out, check localStorage or default to system
+      const savedTheme = localStorage.getItem('chatgpt-clone-theme');
+      setTheme(savedTheme || 'system');
+    }
+  }, [user?.theme_preference, user?.id]); // Only depend on theme_preference and user id, not entire user object
+
   // Initialize theme on mount
   useEffect(() => {
     let themeToApply;
@@ -96,7 +127,7 @@ export const ThemeProvider = ({ children }) => {
       themeToApply = theme;
     }
     applyTheme(themeToApply);
-  }, []);
+  }, []); // Empty dependency array is correct for initialization
 
   const value = {
     theme,

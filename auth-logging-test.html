@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authentication Logging Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .status {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .console-note {
+            background: #fff3cd;
+            color: #856404;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            border: 1px solid #ffeaa7;
+        }
+        .credentials {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+            border-left: 4px solid #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Authentication Logging Test</h1>
+        <p>This page tests the enhanced authentication logging system. Check the browser console for detailed logs.</p>
+        
+        <div class="console-note">
+            <strong>📋 Instructions:</strong>
+            <ol>
+                <li>Open browser Developer Tools (F12)</li>
+                <li>Go to the Console tab</li>
+                <li>Use the login form below</li>
+                <li>Watch the detailed authentication logs</li>
+            </ol>
+        </div>
+
+        <div class="credentials">
+            <h3>🔑 Test Credentials</h3>
+            <p><strong>Email:</strong> abdullahjavaid0307@gmail.com</p>
+            <p><strong>Password:</strong> abdullahjavaid0307</p>
+        </div>
+
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="email">Email:</label>
+                <input type="email" id="email" value="abdullahjavaid0307@gmail.com" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password:</label>
+                <input type="password" id="password" value="abdullahjavaid0307" required>
+            </div>
+            <button type="submit" id="loginBtn">🔐 Login & Watch Logs</button>
+            <button type="button" id="logoutBtn" disabled>🚪 Logout</button>
+            <button type="button" id="clearLogsBtn">🧹 Clear Console</button>
+        </form>
+
+        <div id="status"></div>
+        <div id="userInfo"></div>
+    </div>
+
+    <script type="module">
+        import { createClient } from 'https://cdn.skypack.dev/@supabase/supabase-js@2'
+        
+        // Initialize Supabase client
+        const supabaseUrl = 'https://adlakyhysoekxpvbcaor.supabase.co'
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkbGFreWh5c29la3hwdmJjYW9yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYzMTgyOTAsImV4cCI6MjA3MTg5NDI5MH0.MVQeebhattyJhJ26tccLifMA0_Alr1gfvhem1VsQjmc'
+        const supabase = createClient(supabaseUrl, supabaseKey)
+        
+        const loginForm = document.getElementById('loginForm')
+        const loginBtn = document.getElementById('loginBtn')
+        const logoutBtn = document.getElementById('logoutBtn')
+        const clearLogsBtn = document.getElementById('clearLogsBtn')
+        const status = document.getElementById('status')
+        const userInfo = document.getElementById('userInfo')
+        
+        // Enhanced logging functions
+        function logCredentials(email, password) {
+            console.log('🔐 Test: Starting authentication test...')
+            console.log('📧 Test: Email credential:', email)
+            console.log('🔑 Test: Password length:', password ? password.length : 0, 'characters')
+            console.log('🔒 Test: Password masked:', password ? '*'.repeat(password.length) : 'none')
+        }
+        
+        function logAuthStatus(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString()
+            console.log(`⏰ [${timestamp}] Auth Status: ${message}`)
+            
+            status.innerHTML = `<div class="${type}">${message}</div>`
+        }
+        
+        function displayUserInfo(user, session) {
+            if (user && session) {
+                console.log('👤 Test: Displaying user information:', {
+                    id: user.id,
+                    email: user.email,
+                    emailConfirmed: !!user.email_confirmed_at,
+                    sessionValid: !!session.access_token
+                })
+                
+                userInfo.innerHTML = `
+                    <div class="success">
+                        <h3>✅ Authentication Successful</h3>
+                        <p><strong>User ID:</strong> ${user.id}</p>
+                        <p><strong>Email:</strong> ${user.email}</p>
+                        <p><strong>Email Confirmed:</strong> ${user.email_confirmed_at ? '✅ Yes' : '❌ No'}</p>
+                        <p><strong>Last Sign In:</strong> ${new Date(user.last_sign_in_at).toLocaleString()}</p>
+                        <p><strong>Session Expires:</strong> ${new Date(session.expires_at * 1000).toLocaleString()}</p>
+                    </div>
+                `
+            } else {
+                userInfo.innerHTML = ''
+            }
+        }
+        
+        // Login function with enhanced logging
+        async function handleLogin(email, password) {
+            console.group('🔐 Authentication Test Session')
+            logCredentials(email, password)
+            logAuthStatus('🚀 Initiating login process...', 'info')
+            
+            loginBtn.disabled = true
+            loginBtn.textContent = '🔄 Logging in...'
+            
+            try {
+                console.log('📡 Test: Sending authentication request...')
+                const { data, error } = await supabase.auth.signInWithPassword({
+                    email,
+                    password
+                })
+                
+                if (error) {
+                    console.error('❌ Test: Authentication failed:', error)
+                    logAuthStatus(`❌ Login failed: ${error.message}`, 'error')
+                    throw error
+                }
+                
+                console.log('✅ Test: Authentication successful!')
+                console.log('📊 Test: Login response data:', {
+                    hasUser: !!data.user,
+                    hasSession: !!data.session,
+                    userId: data.user?.id,
+                    email: data.user?.email
+                })
+                
+                logAuthStatus('✅ Login successful! Check console for detailed logs.', 'success')
+                displayUserInfo(data.user, data.session)
+                
+                loginBtn.style.display = 'none'
+                logoutBtn.disabled = false
+                
+            } catch (error) {
+                console.error('💥 Test: Login process failed:', error)
+                logAuthStatus(`💥 Login error: ${error.message}`, 'error')
+            } finally {
+                loginBtn.disabled = false
+                loginBtn.textContent = '🔐 Login & Watch Logs'
+                console.groupEnd()
+            }
+        }
+        
+        // Logout function
+        async function handleLogout() {
+            console.group('🚪 Logout Test Session')
+            console.log('🚪 Test: Starting logout process...')
+            logAuthStatus('🚪 Logging out...', 'info')
+            
+            try {
+                const { error } = await supabase.auth.signOut()
+                
+                if (error) {
+                    console.error('❌ Test: Logout failed:', error)
+                    logAuthStatus(`❌ Logout failed: ${error.message}`, 'error')
+                    throw error
+                }
+                
+                console.log('✅ Test: Logout successful!')
+                logAuthStatus('✅ Logout successful!', 'success')
+                
+                userInfo.innerHTML = ''
+                loginBtn.style.display = 'inline-block'
+                logoutBtn.disabled = true
+                
+            } catch (error) {
+                console.error('💥 Test: Logout process failed:', error)
+                logAuthStatus(`💥 Logout error: ${error.message}`, 'error')
+            } finally {
+                console.groupEnd()
+            }
+        }
+        
+        // Event listeners
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault()
+            const email = document.getElementById('email').value
+            const password = document.getElementById('password').value
+            handleLogin(email, password)
+        })
+        
+        logoutBtn.addEventListener('click', handleLogout)
+        
+        clearLogsBtn.addEventListener('click', () => {
+            console.clear()
+            console.log('🧹 Console cleared - Ready for new authentication test')
+            logAuthStatus('🧹 Console logs cleared', 'info')
+        })
+        
+        // Initial status
+        logAuthStatus('🎯 Ready to test authentication logging', 'info')
+        console.log('🎯 Authentication logging test page loaded')
+        console.log('📋 Instructions: Use the form above and watch the console for detailed logs')
+    </script>
+</body>
+</html>

@@ -166,10 +166,28 @@ export const db = {
     console.log('🔄 DB: Creating conversation for user:', userId);
     
     // Ensure we have a valid session before making the request
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      console.error('❌ DB: Session error:', sessionError);
+      return { data: null, error: { message: 'Session validation failed: ' + sessionError.message } };
+    }
+    
+    if (!session || !session.user) {
       console.error('❌ DB: No active session for conversation creation');
-      return { data: null, error: { message: 'No active authentication session' } };
+      // Try to refresh the session once
+      const { data: { session: refreshedSession }, error: refreshError } = await supabase.auth.refreshSession();
+      if (refreshError || !refreshedSession) {
+        console.error('❌ DB: Session refresh failed:', refreshError);
+        return { data: null, error: { message: 'No active authentication session' } };
+      }
+      console.log('✅ DB: Session refreshed successfully');
+    }
+    
+    // Verify the userId matches the session user
+    const currentSession = session || (await supabase.auth.getSession()).data.session;
+    if (currentSession?.user?.id !== userId) {
+      console.error('❌ DB: User ID mismatch - session:', currentSession?.user?.id, 'provided:', userId);
+      return { data: null, error: { message: 'User authentication mismatch' } };
     }
     
     const { data, error } = await supabase
@@ -193,6 +211,20 @@ export const db = {
   },
 
   updateConversation: async (conversationId, updates) => {
+    console.log('🔄 DB: Updating conversation:', conversationId);
+    
+    // Ensure we have a valid session before making the request
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      console.error('❌ DB: Session error:', sessionError);
+      return { data: null, error: { message: 'Session validation failed: ' + sessionError.message } };
+    }
+    
+    if (!session || !session.user) {
+      console.error('❌ DB: No active session for conversation update');
+      return { data: null, error: { message: 'No active authentication session' } };
+    }
+    
     const { data, error } = await supabase
       .from('conversations')
       .update({
@@ -200,14 +232,42 @@ export const db = {
         updated_at: new Date().toISOString()
       })
       .eq('id', conversationId)
+    
+    if (error) {
+      console.error('❌ DB: Error updating conversation:', error);
+    } else {
+      console.log('✅ DB: Conversation updated successfully:', conversationId);
+    }
+    
     return { data, error }
   },
 
   deleteConversation: async (conversationId) => {
+    console.log('🔄 DB: Deleting conversation:', conversationId);
+    
+    // Ensure we have a valid session before making the request
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      console.error('❌ DB: Session error:', sessionError);
+      return { error: { message: 'Session validation failed: ' + sessionError.message } };
+    }
+    
+    if (!session || !session.user) {
+      console.error('❌ DB: No active session for conversation deletion');
+      return { error: { message: 'No active authentication session' } };
+    }
+    
     const { error } = await supabase
       .from('conversations')
       .delete()
       .eq('id', conversationId)
+    
+    if (error) {
+      console.error('❌ DB: Error deleting conversation:', error);
+    } else {
+      console.log('✅ DB: Conversation deleted successfully:', conversationId);
+    }
+    
     return { error }
   },
 
@@ -221,6 +281,20 @@ export const db = {
   },
 
   createMessage: async (conversationId, messageData) => {
+    console.log('🔄 DB: Creating message for conversation:', conversationId);
+    
+    // Ensure we have a valid session before making the request
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      console.error('❌ DB: Session error:', sessionError);
+      return { data: null, error: { message: 'Session validation failed: ' + sessionError.message } };
+    }
+    
+    if (!session || !session.user) {
+      console.error('❌ DB: No active session for message creation');
+      return { data: null, error: { message: 'No active authentication session' } };
+    }
+    
     const { data, error } = await supabase
       .from('messages')
       .insert({
@@ -230,6 +304,13 @@ export const db = {
       })
       .select()
       .single()
+    
+    if (error) {
+      console.error('❌ DB: Error creating message:', error);
+    } else {
+      console.log('✅ DB: Message created successfully:', data?.id);
+    }
+    
     return { data, error }
   }
 }

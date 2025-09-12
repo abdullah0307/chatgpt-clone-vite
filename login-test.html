@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supabase Login Test</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #555;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        input:focus {
+            outline: none;
+            border-color: #4CAF50;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .logout-btn {
+            background-color: #f44336;
+        }
+        .logout-btn:hover {
+            background-color: #da190b;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Supabase Login Test</h1>
+        
+        <div class="form-group">
+            <label for="email">Email:</label>
+            <input type="email" id="email" value="abdullahjavaid0307@gmail.com" required>
+        </div>
+        
+        <div class="form-group">
+            <label for="password">Password:</label>
+            <input type="password" id="password" value="abdullahjavaid0307" required>
+        </div>
+        
+        <button id="loginBtn" onclick="testLogin()">🚀 Test Login</button>
+        <button id="logoutBtn" class="logout-btn hidden" onclick="testLogout()">🚪 Logout</button>
+        <button onclick="clearResults()">🧹 Clear Results</button>
+        
+        <div id="result" class="result hidden"></div>
+    </div>
+
+    <script>
+        // Supabase configuration
+        const supabaseUrl = 'https://adlakyhysoekxpvbcaor.supabase.co';
+        const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkbGFreWh5c29la3hwdmJjYW9yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYzMTgyOTAsImV4cCI6MjA3MTg5NDI5MH0.MVQeebhattyJhJ26tccLifMA0_Alr1gfvhem1VsQjmc';
+        
+        // Initialize Supabase client
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseAnonKey, {
+            auth: {
+                autoRefreshToken: true,
+                persistSession: true,
+                detectSessionInUrl: true
+            }
+        });
+        
+        let currentUser = null;
+        
+        function showResult(message, type = 'info') {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = message;
+            resultDiv.className = `result ${type}`;
+            resultDiv.classList.remove('hidden');
+        }
+        
+        function clearResults() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.classList.add('hidden');
+        }
+        
+        function updateUI(isLoggedIn) {
+            const loginBtn = document.getElementById('loginBtn');
+            const logoutBtn = document.getElementById('logoutBtn');
+            
+            if (isLoggedIn) {
+                loginBtn.classList.add('hidden');
+                logoutBtn.classList.remove('hidden');
+            } else {
+                loginBtn.classList.remove('hidden');
+                logoutBtn.classList.add('hidden');
+            }
+        }
+        
+        async function testLogin() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            if (!email || !password) {
+                showResult('Please enter both email and password', 'error');
+                return;
+            }
+            
+            const loginBtn = document.getElementById('loginBtn');
+            loginBtn.disabled = true;
+            loginBtn.textContent = '🔄 Logging in...';
+            
+            try {
+                showResult('🔐 Starting login test...\n', 'info');
+                
+                // Clear any existing session
+                await supabase.auth.signOut({ scope: 'local' });
+                
+                // Attempt login
+                const { data, error } = await supabase.auth.signInWithPassword({
+                    email: email,
+                    password: password
+                });
+                
+                if (error) {
+                    let errorMessage = `❌ Login failed: ${error.message}\n\n`;
+                    
+                    if (error.message.includes('Invalid login credentials')) {
+                        errorMessage += '💡 Possible reasons:\n';
+                        errorMessage += '   - Email or password is incorrect\n';
+                        errorMessage += '   - User account does not exist\n';
+                        errorMessage += '   - Email not confirmed (check email inbox)';
+                    } else if (error.message.includes('Email not confirmed')) {
+                        errorMessage += '💡 Email confirmation required:\n';
+                        errorMessage += '   - Check your email inbox for confirmation link\n';
+                        errorMessage += '   - Click the confirmation link to activate account';
+                    }
+                    
+                    showResult(errorMessage, 'error');
+                    return;
+                }
+                
+                if (!data.session || !data.user) {
+                    showResult('❌ Login failed: No session or user data returned', 'error');
+                    return;
+                }
+                
+                currentUser = data.user;
+                
+                let successMessage = '✅ Login successful!\n\n';
+                successMessage += '👤 User Information:\n';
+                successMessage += `   User ID: ${data.user.id}\n`;
+                successMessage += `   Email: ${data.user.email}\n`;
+                successMessage += `   Email confirmed: ${data.user.email_confirmed_at ? 'Yes' : 'No'}\n`;
+                successMessage += `   Created at: ${new Date(data.user.created_at).toLocaleString()}\n`;
+                successMessage += `   Last sign in: ${new Date(data.user.last_sign_in_at).toLocaleString()}\n\n`;
+                
+                successMessage += '🔑 Session Information:\n';
+                successMessage += `   Access token: ${data.session.access_token.substring(0, 20)}...\n`;
+                successMessage += `   Expires at: ${new Date(data.session.expires_at * 1000).toLocaleString()}\n`;
+                successMessage += `   Token type: ${data.session.token_type}\n\n`;
+                
+                // Test profile fetch
+                successMessage += '👤 Fetching user profile...\n';
+                const { data: profile, error: profileError } = await supabase
+                    .from('user_profiles')
+                    .select('*')
+                    .eq('id', data.user.id)
+                    .single();
+                
+                if (profileError) {
+                    successMessage += `⚠️ Profile fetch failed: ${profileError.message}\n`;
+                    if (profileError.code === 'PGRST116') {
+                        successMessage += '💡 No profile found - this might be expected for new users\n';
+                    }
+                } else {
+                    successMessage += '✅ Profile found:\n';
+                    successMessage += `   Name: ${profile.name || 'Not set'}\n`;
+                    successMessage += `   Theme preference: ${profile.theme_preference || 'system'}\n`;
+                    successMessage += `   Profile picture: ${profile.profile_picture_url || 'Not set'}\n`;
+                    successMessage += `   Profile created: ${new Date(profile.created_at).toLocaleString()}\n`;
+                    successMessage += `   Profile updated: ${new Date(profile.updated_at).toLocaleString()}\n`;
+                }
+                
+                successMessage += '\n🎉 Login test completed successfully!';
+                
+                showResult(successMessage, 'success');
+                updateUI(true);
+                
+            } catch (err) {
+                showResult(`❌ Unexpected error: ${err.message}`, 'error');
+            } finally {
+                loginBtn.disabled = false;
+                loginBtn.textContent = '🚀 Test Login';
+            }
+        }
+        
+        async function testLogout() {
+            const logoutBtn = document.getElementById('logoutBtn');
+            logoutBtn.disabled = true;
+            logoutBtn.textContent = '🔄 Logging out...';
+            
+            try {
+                const { error } = await supabase.auth.signOut({ scope: 'global' });
+                
+                if (error) {
+                    showResult(`❌ Logout failed: ${error.message}`, 'error');
+                } else {
+                    currentUser = null;
+                    showResult('✅ Logout successful!\n\n🎉 All authentication tests completed successfully!', 'success');
+                    updateUI(false);
+                }
+            } catch (err) {
+                showResult(`❌ Logout error: ${err.message}`, 'error');
+            } finally {
+                logoutBtn.disabled = false;
+                logoutBtn.textContent = '🚪 Logout';
+            }
+        }
+        
+        // Check for existing session on page load
+        window.addEventListener('load', async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session && session.user) {
+                currentUser = session.user;
+                updateUI(true);
+                showResult(`✅ Existing session found for: ${session.user.email}\n\nYou can test logout or clear results to test login again.`, 'info');
+            }
+        });
+    </script>
+</body>
+</html>

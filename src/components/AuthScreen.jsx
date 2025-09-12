@@ -307,14 +307,7 @@ const AuthScreen = () => {
                 </div>
               )}
 
-              {/* Demo Credentials */}
-              {isLogin && (
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
-                  <p className="text-sm text-blue-600">
-                    <strong>Demo:</strong> demo@trendzact.com / demo123
-                  </p>
-                </div>
-              )}
+
 
               {/* Submit Button */}
               <button

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auth Debug - Check Main App</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 10px 0;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .logs {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Authentication Debug Tool</h1>
+        
+        <div class="status info">
+            <strong>Instructions:</strong><br>
+            1. Open your main app at <a href="http://localhost:5174/" target="_blank">http://localhost:5174/</a><br>
+            2. Open browser DevTools (F12) and check the Console tab<br>
+            3. Try to log in and watch for authentication logs<br>
+            4. Use the buttons below to test different scenarios
+        </div>
+        
+        <button onclick="openMainApp()">🚀 Open Main App</button>
+        <button onclick="testDirectLogin()">🔐 Test Direct Login</button>
+        <button onclick="checkConsole()">📋 Check Console Logs</button>
+        <button onclick="clearLogs()">🧹 Clear Debug Logs</button>
+        
+        <div id="debugLogs" class="logs">Debug logs will appear here...</div>
+    </div>
+
+    <script>
+        let logContainer = document.getElementById('debugLogs');
+        
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = `[${timestamp}] ${message}\n`;
+            logContainer.textContent += logEntry;
+            logContainer.scrollTop = logContainer.scrollHeight;
+            
+            // Also log to browser console
+            console.log(`[Auth Debug] ${message}`);
+        }
+        
+        function clearLogs() {
+            logContainer.textContent = 'Debug logs cleared...\n';
+        }
+        
+        function openMainApp() {
+            log('🚀 Opening main app in new tab...');
+            window.open('http://localhost:5174/', '_blank');
+            log('✅ Main app opened. Check the new tab and browser console.');
+        }
+        
+        async function testDirectLogin() {
+            log('🔐 Testing direct login with Supabase...');
+            
+            try {
+                // Import Supabase from CDN
+                if (!window.supabase) {
+                    log('📦 Loading Supabase client...');
+                    const script = document.createElement('script');
+                    script.src = 'https://unpkg.com/@supabase/supabase-js@2';
+                    document.head.appendChild(script);
+                    
+                    await new Promise((resolve) => {
+                        script.onload = resolve;
+                    });
+                }
+                
+                // Initialize Supabase client
+                const supabaseUrl = 'https://adlakyhysoekxpvbcaor.supabase.co';
+                const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkbGFreWh5c29la3hwdmJjYW9yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTYzMTgyOTAsImV4cCI6MjA3MTg5NDI5MH0.MVQeebhattyJhJ26tccLifMA0_Alr1gfvhem1VsQjmc';
+                
+                const supabase = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+                
+                log('✅ Supabase client initialized');
+                
+                // Test login
+                const { data, error } = await supabase.auth.signInWithPassword({
+                    email: 'abdullahjavaid0307@gmail.com',
+                    password: 'abdullahjavaid0307'
+                });
+                
+                if (error) {
+                    log(`❌ Login failed: ${error.message}`);
+                } else {
+                    log(`✅ Login successful! User: ${data.user.email}`);
+                    log(`🔑 Session expires: ${new Date(data.session.expires_at * 1000).toLocaleString()}`);
+                    
+                    // Test logout
+                    await supabase.auth.signOut();
+                    log('🚪 Logged out successfully');
+                }
+                
+            } catch (err) {
+                log(`❌ Error: ${err.message}`);
+            }
+        }
+        
+        function checkConsole() {
+            log('📋 Checking browser console...');
+            log('💡 Open DevTools (F12) and check the Console tab for:');
+            log('   - 🔧 Auth useEffect: Initializing auth state...');
+            log('   - 👤 Auth: Getting current user...');
+            log('   - 🔄 Auth: Profile fetch attempt...');
+            log('   - ✅ Auth: Setting loading to false');
+            log('   - ⚠️ Auth: Initialization timeout...');
+            log('');
+            log('🎯 If you see "Initialization timeout" repeatedly, the issue persists.');
+            log('🎯 If you see profile fetch attempts taking too long, that\'s the problem.');
+        }
+        
+        // Initialize
+        log('🔍 Auth Debug Tool initialized');
+        log('📱 Ready to debug authentication issues');
+        log('');
+    </script>
+</body>
+</html>
