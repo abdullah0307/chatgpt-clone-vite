@@ -35,19 +35,33 @@ export const ThemeProvider = ({ children }) => {
   };
 
   // Function to apply theme to document
+  // const applyTheme = (themeToApply) => {
+  //   const root = document.documentElement;
+    
+  //   if (themeToApply === 'dark') {
+  //     root.classList.add('dark');
+  //     root.classList.remove('light');
+  //   } else {
+  //     root.classList.add('light');
+  //     root.classList.remove('dark');
+  //   }
+    
+  //   setActualTheme(themeToApply);
+  // };
+
   const applyTheme = (themeToApply) => {
     const root = document.documentElement;
-    
+  
     if (themeToApply === 'dark') {
       root.classList.add('dark');
-      root.classList.remove('light');
     } else {
-      root.classList.add('light');
       root.classList.remove('dark');
     }
-    
+  
     setActualTheme(themeToApply);
   };
+  
+
 
   // Function to update theme
   const updateTheme = (newTheme) => {

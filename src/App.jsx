@@ -1,21 +1,25 @@
 import React, { useEffect, useRef, useState, lazy, Suspense, memo, useCallback, useMemo } from "react";
-import { Send, Eye, EyeOff, User, Mail, Lock, Plus, MessageSquare, Menu, X, Edit3, Trash2, ChevronDown, LogOut, Settings, UserCircle } from "lucide-react";
+import { Send, Eye, EyeOff, User, Mail, Lock, Plus, MessageSquare, Menu, X, Edit3, Trash2, ChevronDown, ChevronLeft, ChevronRight, LogOut, Settings, UserCircle, Paperclip, FileText } from "lucide-react";
 import { db } from './supabase';
 import { useAuth } from './hooks/useAuth.jsx';
 import { ThemeProvider } from './hooks/useTheme';
 import { usePerformance, useComponentPerformance } from './hooks/usePerformance';
 import AuthScreen from './components/AuthScreen';
 import openaiService from './services/openai';
+import AuthGate from './components/AuthGate'
+
 
 // Import remark-gfm directly to avoid preset errors
 import remarkGfm from 'remark-gfm';
-
+const Logo = () => (
+  <img src="src\assests\logo.jpg" alt="Company Logo" className="h-10 w-auto" />
+);
 // Lazy load heavy components
 const ReactMarkdown = lazy(() => import('react-markdown'));
 const ProfileSettingsModal = lazy(() => import('./components/ProfileSettingsModal'));
 const PreferencesModal = lazy(() => import('./components/PreferencesModal'));
 
-const DUMMY_CREDENTIALS = { email: "demo@trendzact.com", password: "demo123" };
+const DUMMY_CREDENTIALS = { email: "judicialgpt@gmail.com", password: "demo123" };
 function uid() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
@@ -82,9 +86,9 @@ function UserProfileDropdown({ user, onLogout }) {
         className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors duration-200"
       >
         {user?.profile_picture_url ? (
-          <img 
-            src={user.profile_picture_url} 
-            alt="Profile" 
+          <img
+            src={user.profile_picture_url}
+            alt="Profile"
             className="w-8 h-8 rounded-full object-cover border-2 border-gray-200"
             onError={(e) => {
               e.target.style.display = 'none';
@@ -92,24 +96,23 @@ function UserProfileDropdown({ user, onLogout }) {
             }}
           />
         ) : null}
-        <div 
-          className={`w-8 h-8 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-full flex items-center justify-center text-white text-sm font-semibold ${
-            user?.profile_picture_url ? 'hidden' : ''
-          }`}
+        <div
+          className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-semibold ${user?.profile_picture_url ? 'hidden' : ''
+            }`}
+          style={{ backgroundColor: 'rgb(33, 50, 87)' }}
         >
           {getInitials(user?.name || user?.email || 'User')}
         </div>
         <div className="hidden md:block text-left">
-          <div className="text-sm font-medium text-gray-900">
+          <div className="text-sm font-medium text-black dark:text-gray-200">
             {user?.name || 'User'}
           </div>
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-black dark:text-gray-200">
             {user?.email || 'No email'}
           </div>
         </div>
-        <ChevronDown className={`h-4 w-4 text-gray-500 transition-transform duration-200 ${
-          isOpen ? 'rotate-180' : ''
-        }`} />
+        <ChevronDown className={`h-4 w-4 text-gray-500 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''
+          }`} />
       </button>
 
       {isOpen && (
@@ -118,9 +121,9 @@ function UserProfileDropdown({ user, onLogout }) {
           <div className="px-4 py-3 border-b border-gray-100">
             <div className="flex items-center gap-3">
               {user?.profile_picture_url ? (
-                <img 
-                  src={user.profile_picture_url} 
-                  alt="Profile" 
+                <img
+                  src={user.profile_picture_url}
+                  alt="Profile"
                   className="w-10 h-10 rounded-full object-cover border-2 border-gray-200"
                   onError={(e) => {
                     e.target.style.display = 'none';
@@ -128,10 +131,10 @@ function UserProfileDropdown({ user, onLogout }) {
                   }}
                 />
               ) : null}
-              <div 
-                className={`w-10 h-10 bg-gradient-to-r from-blue-600 to-cyan-600 rounded-full flex items-center justify-center text-white font-semibold ${
-                  user?.profile_picture_url ? 'hidden' : ''
-                }`}
+              <div
+                className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold ${user?.profile_picture_url ? 'hidden' : ''
+                  }`}
+                style={{ backgroundColor: 'rgb(33, 50, 87)' }}
               >
                 {getInitials(user?.name || user?.email || 'User')}
               </div>
@@ -148,7 +151,7 @@ function UserProfileDropdown({ user, onLogout }) {
 
           {/* Menu Items */}
           <div className="py-1">
-            <button 
+            <button
               onClick={() => {
                 setShowProfileModal(true);
                 setIsOpen(false);
@@ -158,7 +161,7 @@ function UserProfileDropdown({ user, onLogout }) {
               <UserCircle className="h-4 w-4" />
               <span>Profile Settings</span>
             </button>
-            <button 
+            <button
               onClick={() => {
                 setShowPreferencesModal(true);
                 setIsOpen(false);
@@ -184,31 +187,36 @@ function UserProfileDropdown({ user, onLogout }) {
           </div>
         </div>
       )}
-      
+
       {/* Modals */}
       <Suspense fallback={null}>
-            <ProfileSettingsModal
-              isOpen={showProfileModal}
-              onClose={() => setShowProfileModal(false)}
-            />
-            <PreferencesModal
-              isOpen={showPreferencesModal}
-              onClose={() => setShowPreferencesModal(false)}
-            />
-          </Suspense>
+        <ProfileSettingsModal
+          isOpen={showProfileModal}
+          onClose={() => setShowProfileModal(false)}
+        />
+        <PreferencesModal
+          isOpen={showPreferencesModal}
+          onClose={() => setShowPreferencesModal(false)}
+        />
+      </Suspense>
     </div>
   );
 }
 
 // --- Enhanced Login/Signup Screen with Supabase ---
 
-// --- Chat History Sidebar ---
-const ChatSidebar = memo(function ChatSidebar({ conversations, currentConversationId, onSelectConversation, onNewChat, onDeleteConversation, isOpen, onToggle }) {
+// --- Chat Sidebar ---
+const ChatSidebar = memo(function ChatSidebar({ conversations, currentConversationId, onSelectConversation, onNewChat, onDeleteConversation, onClearAll, onRenameConversation, isOpen, onToggle, user }) {
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState("");
-  
-  // Performance monitoring
+  const [searchQuery, setSearchQuery] = useState("");
   const renderCount = useComponentPerformance('ChatSidebar');
+
+  const filteredConversations = useMemo(() => {
+    return conversations.filter(conversation =>
+      conversation.title.toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  }, [searchQuery, conversations]);
 
   function handleEditStart(conversation) {
     setEditingId(conversation.id);
@@ -216,6 +224,10 @@ const ChatSidebar = memo(function ChatSidebar({ conversations, currentConversati
   }
 
   function handleEditSave(conversationId) {
+    const trimmed = editTitle.trim();
+    if (trimmed) {
+      onRenameConversation?.(conversationId, trimmed);
+    }
     setEditingId(null);
     setEditTitle("");
   }
@@ -227,46 +239,58 @@ const ChatSidebar = memo(function ChatSidebar({ conversations, currentConversati
 
   return (
     <>
-      {/* Backdrop with smooth fade animation */}
-      <div 
-        className={`fixed inset-0 bg-black z-40 lg:hidden transition-opacity duration-300 ease-out ${
-          isOpen ? 'opacity-50' : 'opacity-0 pointer-events-none'
-        }`}
-        onClick={onToggle}
+      <div
+        className={`fixed inset-0 bg-gray-500/50 z-40 lg:hidden transition-opacity duration-300 ease-out ${isOpen ? 'opacity-50' : 'opacity-0 pointer-events-none'
+          }`}
       />
-      
-      <div className={`fixed lg:relative inset-y-0 left-0 z-50 w-80 bg-gray-900 text-white transform transition-all duration-300 ease-out shadow-2xl lg:shadow-none border-r border-gray-700 lg:border-r-0 ${
-        isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-      }`}>
+      <div
+        className={`fixed inset-y-0 left-0 z-50 w-80 bg-white text-gray-800 transform transition-all duration-300 ease-out shadow-2xl lg:shadow-none border-r border-gray-300 ${isOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+      >
         <div className="flex flex-col h-full">
-          <div className="p-4 border-b border-gray-700">
+          <div className="p-4 border-b border-gray-300">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold">Chat History</h2>
+              <link rel="icon" type="image/png" href="src\assests\official logo.png" />
+              <Logo />
+              <h2 className="text-lg font-semibold text-gray-800">Judicial GPT</h2>
               <button
                 onClick={onToggle}
-                className="lg:hidden p-1 hover:bg-gray-700 rounded"
+                className="p-2 hover:bg-gray-200 rounded-full transition-colors duration-200"
+                title={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                aria-label={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
               >
-                <X className="h-5 w-5" />
+                {isOpen ? (
+                  <ChevronLeft className="h-5 w-5 text-gray-600" />
+                ) : (
+                  <ChevronRight className="h-5 w-5 text-gray-600" />
+                )}
               </button>
             </div>
             <button
               onClick={onNewChat}
-              className="w-full flex items-center gap-3 px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors duration-200"
+              className="w-full flex items-center gap-3 px-3 py-2 bg-gray-100 text-gray-800 hover:bg-gray-200 rounded-lg transition-colors duration-200 font-medium"
             >
-              <Plus className="h-4 w-4" />
-              <span>New Chat</span>
+              <Plus className="h-4 w-4 text-gray-600" />
+              <span>New chat</span>
             </button>
           </div>
-
+          <div className="relative px-4 mb-4">
+            <input
+              type="text"
+              placeholder="Search conversations"
+              className="w-full px-4 py-2 bg-gray-100 text-gray-800 rounded-lg border border-gray-300 focus:ring-2 focus:ring-gray-400 focus:outline-none placeholder-gray-500"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
           <div className="flex-1 overflow-y-auto p-2">
-            {conversations.map((conversation) => (
+            {filteredConversations.map((conversation) => (
               <div
                 key={conversation.id}
-                className={`group relative mb-1 rounded-lg transition-colors duration-200 ${
-                  conversation.id === currentConversationId
-                    ? 'bg-gray-700'
-                    : 'hover:bg-gray-800'
-                }`}
+                className={`group relative mb-1 rounded-lg transition-colors duration-200 ${conversation.id === currentConversationId
+                  ? 'bg-gray-100 border border-gray-300'
+                  : 'hover:bg-gray-200'
+                  }`}
               >
                 {editingId === conversation.id ? (
                   <div className="p-3">
@@ -279,7 +303,7 @@ const ChatSidebar = memo(function ChatSidebar({ conversations, currentConversati
                         if (e.key === 'Escape') handleEditCancel();
                       }}
                       onBlur={() => handleEditSave(conversation.id)}
-                      className="w-full bg-gray-600 text-white px-2 py-1 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full bg-gray-100 text-gray-800 px-2 py-1 rounded text-sm focus:outline-none focus:ring-2 focus:ring-gray-400 border border-gray-300"
                       autoFocus
                     />
                   </div>
@@ -288,49 +312,58 @@ const ChatSidebar = memo(function ChatSidebar({ conversations, currentConversati
                     onClick={() => onSelectConversation(conversation.id)}
                     className="w-full text-left p-3 flex items-center gap-3"
                   >
-                    <MessageSquare className="h-4 w-4 flex-shrink-0" />
+                    <MessageSquare className="h-4 w-4 flex-shrink-0 text-gray-600" />
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium truncate">
+                      <div className="text-sm font-medium text-gray-800 truncate">
                         {conversation.title}
                       </div>
-                      <div className="text-xs text-gray-400 truncate">
-                        {new Date(conversation.createdAt).toLocaleDateString()}
+                      <div className="text-xs text-gray-600 truncate">
+                        {new Date(conversation.createdAt).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
                       </div>
                     </div>
                   </button>
                 )}
-                
                 {editingId !== conversation.id && (
-                  <div className="absolute right-2 top-1/2 transform -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex gap-1">
+                  <div className="absolute right-2 bottom-0.5 transform -translate-y-1/4 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex gap-1">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         handleEditStart(conversation);
                       }}
-                      className="p-1 hover:bg-gray-600 rounded"
+                      className="p-1 hover:bg-gray-300 rounded"
                       title="Edit title"
                     >
-                      <Edit3 className="h-3 w-3" />
+                      <Edit3 className="h-3 w-3 text-gray-600" />
                     </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
                         onDeleteConversation(conversation.id);
                       }}
-                      className="p-1 hover:bg-red-600 rounded"
+                      className="p-1 hover:bg-gray-300 rounded"
                       title="Delete chat"
                     >
-                      <Trash2 className="h-3 w-3" />
+                      <Trash2 className="h-3 w-3 text-gray-600" />
                     </button>
                   </div>
                 )}
               </div>
             ))}
           </div>
-
-          <div className="p-4 border-t border-gray-700">
-            <div className="text-xs text-gray-400">
-              {conversations.length} conversation{conversations.length !== 1 ? 's' : ''}
+          <div className="p-4 border-t border-gray-300">
+            <div className="flex items-center justify-between">
+              <div className="text-xs text-gray-600">
+                {filteredConversations.length} conversation{filteredConversations.length !== 1 ? 's' : ''}
+              </div>
+              <button
+                onClick={onClearAll}
+                className="text-xs text-gray-600 hover:text-gray-700"
+              >
+                Clear all
+              </button>
             </div>
           </div>
         </div>
@@ -342,12 +375,12 @@ const ChatSidebar = memo(function ChatSidebar({ conversations, currentConversati
 // --- Chat View ---
 const ChatView = memo(function ChatView({ conversation, onSend, onToggleSidebar, user, onLogout }) {
   const [value, setValue] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [isProcessingPDF, setIsProcessingPDF] = useState(false);
+  const fileInputRef = useRef(null);
   const endRef = useRef(null);
-  
-  // Performance monitoring
+
   const renderCount = useComponentPerformance('ChatView');
-  
-  // Memoize messages to prevent unnecessary re-renders
   const memoizedMessages = useMemo(() => {
     return conversation?.messages || [];
   }, [conversation?.messages]);
@@ -358,121 +391,100 @@ const ChatView = memo(function ChatView({ conversation, onSend, onToggleSidebar,
     }
   }, [conversation?.messages]);
 
-  // Handle case when conversation is not loaded yet
-  if (!conversation) {
-    return (
-      <div className="flex-1 flex flex-col h-full">
-        {/* Enhanced Chat Header with User Profile - FIXED */}
-        <div className="p-4 border-b bg-white flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={onToggleSidebar}
-              className="lg:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              aria-label="Toggle chat history"
-            >
-              <Menu className="h-5 w-5 text-gray-700" />
-            </button>
-            <div className="flex-1">
-              <h1 className="font-semibold text-gray-900">Select a conversation</h1>
-              <p className="text-sm text-gray-500">Choose from sidebar or create new</p>
-            </div>
-          </div>
-          
-          {/* User Profile Section */}
-          <UserProfileDropdown user={user} onLogout={onLogout} />
-        </div>
+  const handleFileSelect = async (event) => {
+    const file = event.target.files[0];
+    if (file && file.type === 'application/pdf') {
+      setSelectedFile(file);
+      setIsProcessingPDF(true);
+      setTimeout(() => {
+        setIsProcessingPDF(false);
+      }, 1500);
+    } else if (file) {
+      alert('Please select a PDF file only.');
+      event.target.value = '';
+    }
+  };
 
-        {/* Messages - SCROLLABLE AREA */}
-        <div className="flex-1 overflow-y-auto min-h-0">
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center">
-              <MessageSquare className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No conversation selected</h3>
-              <p className="text-gray-500">Select a conversation from the sidebar or create a new one to start chatting.</p>
-            </div>
-          </div>
-        </div>
+  const clearSelectedFile = () => {
+    setSelectedFile(null);
+    setValue("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
-        {/* Input Area - FIXED */}
-        <div className="p-4 border-t bg-white flex-shrink-0">
-          <div className="max-w-4xl mx-auto">
-            <div className="flex gap-3 items-end">
-              <div className="flex-1 relative">
-                <textarea
-                  value={value}
-                  onChange={(e) => setValue(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      onSend(value, setValue);
-                    }
-                  }}
-                  placeholder="Type a message..."
-                  className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                />
-              </div>
-              <button
-                onClick={() => onSend(value, setValue)}
-                disabled={!value.trim()}
-                className="px-4 py-3 bg-blue-600 text-white rounded-2xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-              >
-                <Send className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="mt-2 text-xs text-gray-500 text-center">
-              Press Enter to send, Shift+Enter for new line
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const triggerFileSelect = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleSend = async () => {
+    if (selectedFile) {
+      setIsProcessingPDF(true);
+      try {
+        const pdfContent = await openaiService.readPDFContent(selectedFile);
+        const userQuestion = value.replace(`📄 ${selectedFile.name} selected - `, '').trim() || "Please explain what's in this PDF document.";
+        const displayMessage = `📄 Uploaded PDF: ${selectedFile.name}\n\n ${userQuestion}`;
+        const enhancedMessage = `PDF Content from "${selectedFile.name}":\n\n${pdfContent}\n\nUser Question: ${userQuestion}`;
+        onSend(enhancedMessage, setValue, displayMessage);
+        setSelectedFile(null);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
+      } catch (error) {
+        console.error('PDF processing failed:', error);
+        const errorMessage = `❌ Failed to process PDF "${selectedFile.name}": ${error.message}`;
+        onSend(errorMessage, setValue);
+        setSelectedFile(null);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
+        }
+      } finally {
+        setIsProcessingPDF(false);
+      }
+    } else if (value.trim()) {
+      onSend(value, setValue);
+    }
+  };
 
   return (
-    <div className="flex-1 flex flex-col h-full">
-      {/* Enhanced Chat Header with User Profile - FIXED */}
-      <div className="p-4 border-b bg-white flex items-center justify-between flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onToggleSidebar}
-            className="lg:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            aria-label="Toggle chat history"
-          >
-            <Menu className="h-5 w-5 text-gray-700" />
-          </button>
-          <div className="flex-1">
-            <h1 className="font-semibold text-gray-900">{conversation?.title}</h1>
-            <p className="text-sm text-gray-500">{conversation?.model}</p>
-          </div>
+    <div className="flex-1 flex flex-col h-full bg-white">
+      <div className="p-4 border-b border-gray-300 bg-white text-gray-800 flex items-center justify-between flex-shrink-0">
+        <div className="flex-1">
+          <h1 className="font-semibold text-gray-800">
+            {conversation?.title || 'New Chat'}
+          </h1>
+          <p className="text-sm text-gray-600">
+            {memoizedMessages.length} message{memoizedMessages.length !== 1 ? 's' : ''}
+          </p>
         </div>
-        
-        {/* User Profile Section */}
         <UserProfileDropdown user={user} onLogout={onLogout} />
       </div>
-
-      {/* Messages - SCROLLABLE AREA */}
-      <div className="flex-1 overflow-y-auto min-h-0">
-        {!conversation?.messages || conversation.messages.filter((m) => m.role !== "system").length === 0 ? (
-          <div className="flex items-center justify-center h-full">
-            <div className="text-center">
-              <MessageSquare className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Start a conversation</h3>
-              <p className="text-gray-500">Type a message below to begin chatting.</p>
-            </div>
+      <div className="flex-1 overflow-y-auto p-4">
+        {memoizedMessages.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-center">
+            <MessageSquare className="h-12 w-12 text-gray-600 mb-4" />
+            <h2 className="text-xl font-semibold text-gray-700 mb-2">
+              {`How can I help${user?.name ? `, ${user.name}` : ''}?`}
+            </h2>
+            <p className="text-gray-600">Type a message or upload a PDF to start.</p>
           </div>
         ) : (
-          <div className="p-4 space-y-6">
-            {memoizedMessages.filter((m) => m.role !== "system").map((m, idx) => (
-              <div key={idx} className={`flex ${m.role === "assistant" ? "justify-start" : "justify-end"}`}>
-                <div className={`max-w-3xl px-4 py-3 rounded-2xl ${
-                  m.role === "assistant" 
-                    ? "bg-gray-100 text-gray-900" 
-                    : "bg-blue-600 text-white"
-                }`}>
-                  <Suspense fallback={<div className="animate-pulse bg-gray-200 h-4 rounded"></div>}>
-                    <ReactMarkdown 
+          <div className="max-w-3xl mx-auto space-y-4">
+            {memoizedMessages.map((m, i) => (
+              <div
+                key={i}
+                className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={`max-w-[80%] px-4 py-2 rounded-lg ${m.role === 'user'
+                    ? 'bg-gray-200 text-gray-800'
+                    : 'bg-gray-100 text-gray-700'
+                    }`}
+                >
+                  <Suspense fallback={<div className="animate-pulse bg-gray-300 h-4 rounded"></div>}>
+                    <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
-                      className="prose prose-sm max-w-none"
+                      className="prose prose-sm max-w-none text-gray-700"
                     >
                       {m.content}
                     </ReactMarkdown>
@@ -484,36 +496,76 @@ const ChatView = memo(function ChatView({ conversation, onSend, onToggleSidebar,
           </div>
         )}
       </div>
-
-      {/* Input Area - FIXED */}
-      <div className="p-4 border-t bg-white flex-shrink-0">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex gap-3 items-end">
-            <div className="flex-1 relative">
-              <textarea
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    onSend(value, setValue);
-                  }
-                }}
-                placeholder="Type a message..."
-                className="w-full px-4 py-3 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-              />
+      <div className="p-4 border-t border-gray-300 bg-white flex-shrink-0">
+        <div className="max-w-3xl mx-auto">
+          {selectedFile && (
+            <div className="mb-3 p-2 bg-gray-100 border border-gray-300 rounded-lg flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-gray-600" />
+                <span className="text-sm text-gray-700">
+                  {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
+                </span>
+                {isProcessingPDF && (
+                  <div className="animate-spin h-4 w-4 border-2 border-gray-600 border-t-transparent rounded-full"></div>
+                )}
+              </div>
+              <button
+                onClick={clearSelectedFile}
+                className="text-gray-600 hover:text-gray-800"
+                title="Remove file"
+                disabled={isProcessingPDF}
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
+          )}
+          <div className="flex gap-2 items-center">
             <button
-              onClick={() => onSend(value, setValue)}
-              disabled={!value.trim()}
-              className="px-4 py-3 bg-blue-600 text-white rounded-2xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+              onClick={triggerFileSelect}
+              className="p-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+              title="Attach PDF"
+              disabled={isProcessingPDF}
             >
-              <Send className="h-5 w-5" />
+              <Paperclip className="h-5 w-5 text-gray-600" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <textarea
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              placeholder={selectedFile ? `Ask about ${selectedFile.name}...` : 'Type a message...'}
+              className="flex-1 px-4 py-2 bg-gray-100 text-gray-800 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-400 focus:outline-none placeholder-gray-500 resize-none disabled:opacity-50"
+              rows={1}
+              style={{ minHeight: '40px', maxHeight: '100px' }}
+              disabled={isProcessingPDF}
+            />
+            <button
+              onClick={handleSend}
+              disabled={(!value.trim() && !selectedFile) || isProcessingPDF}
+              className={`p-2 rounded-lg transition-colors ${(value.trim() || selectedFile) && !isProcessingPDF
+                ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
+                : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                }`}
+            >
+              {isProcessingPDF ? (
+                <div className="animate-spin h-5 w-5 border-2 border-gray-600 border-t-transparent rounded-full"></div>
+              ) : (
+                <Send className="h-5 w-5 text-gray-600" />
+              )}
             </button>
           </div>
-          <div className="mt-2 text-xs text-gray-500 text-center">
-            Press Enter to send, Shift+Enter for new line
-          </div>
+
         </div>
       </div>
     </div>
@@ -525,14 +577,14 @@ export default function App() {
   const { user, loading: authLoading, signOut } = useAuth();
   const [conversations, setConversations] = useState([]);
   const [currentConversationId, setCurrentConversationId] = useState(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
-  
+
   // Debug logging for state changes
   console.log('🎯 App render - user:', !!user, 'authLoading:', authLoading, 'isLoading:', isLoading, 'conversations:', conversations.length);
 
   const [loadingError, setLoadingError] = useState(null);
-  
+
   // Performance monitoring
   const { metrics, measureAsyncOperation } = usePerformance();
   const renderCount = useComponentPerformance('App');
@@ -540,7 +592,7 @@ export default function App() {
   // Load user conversations when user is authenticated
   useEffect(() => {
     console.log('🔄 App useEffect triggered - user:', !!user, 'authLoading:', authLoading, 'isLoading:', isLoading);
-    
+
     async function loadUserData() {
       if (user) {
         console.log('👤 User authenticated, starting data load for user:', user.id);
@@ -552,7 +604,7 @@ export default function App() {
             'Load user conversations'
           );
           console.log('📊 Conversation fetch completed. Data:', conversationsData?.length || 0, 'conversations, Error:', !!conversationsError);
-          
+
           if (conversationsError) {
             console.error('❌ Error loading conversations:', conversationsError);
             setLoadingError('Failed to load conversations');
@@ -563,30 +615,30 @@ export default function App() {
               ...conv,
               messages: [] // Empty initially - will be loaded on demand
             }));
-            
+
             setConversations(conversationsWithoutMessages);
             console.log('📝 Conversations set in state:', conversationsWithoutMessages.length);
-            
+
             // Check for saved conversation ID in localStorage
             const savedConversationId = localStorage.getItem(`lastConversationId_${user.id}`);
             let targetConversation = null;
-            
+
             if (conversationsWithoutMessages.length > 0) {
               // Try to find the saved conversation, fallback to first conversation
               if (savedConversationId) {
                 targetConversation = conversationsWithoutMessages.find(conv => conv.id === savedConversationId);
                 console.log('💾 Saved conversation found:', !!targetConversation, 'ID:', savedConversationId);
               }
-              
+
               // If no saved conversation or saved one doesn't exist, use first conversation
               if (!targetConversation) {
                 targetConversation = conversationsWithoutMessages[0];
                 console.log('📝 Using first conversation as fallback:', targetConversation.id);
               }
-              
+
               console.log('💬 Loading messages for target conversation:', targetConversation.id);
               setCurrentConversationId(targetConversation.id);
-              
+
               // Load messages for the target conversation only
               try {
                 const { data: messagesData } = await measureAsyncOperation(
@@ -594,9 +646,9 @@ export default function App() {
                   'Load current conversation messages'
                 );
                 console.log('💬 Messages loaded for conversation:', targetConversation.id, 'Count:', messagesData?.length || 0);
-                
-                setConversations(prev => prev.map(conv => 
-                  conv.id === targetConversation.id 
+
+                setConversations(prev => prev.map(conv =>
+                  conv.id === targetConversation.id
                     ? { ...conv, messages: messagesData || [] }
                     : conv
                 ));
@@ -622,7 +674,7 @@ export default function App() {
         setIsLoading(false);
       }
     }
-    
+
     if (user) {
       console.log('🚀 Calling loadUserData...');
       loadUserData();
@@ -637,11 +689,11 @@ export default function App() {
   const loadUserConversations = useCallback(async (userId) => {
     try {
       setLoadingError(null); // Clear any previous errors
-      
+
       // Improved error handling for conversation fetch
       let conversations = [];
       let error = null;
-      
+
       try {
         const response = await db.getUserConversations(userId);
         conversations = response?.data || [];
@@ -653,7 +705,7 @@ export default function App() {
         setCurrentConversationId(null);
         return;
       }
-      
+
       if (error) {
         console.error('Error loading conversations:', error);
         setLoadingError('Failed to load conversations: ' + error.message);
@@ -667,12 +719,12 @@ export default function App() {
           // Only load messages for the first conversation initially (lazy loading)
           const firstConversation = conversations[0];
           const messagesResponse = await db.getConversationMessages(firstConversation.id);
-          
+
           const conversationsWithMessages = conversations.map((conv, index) => ({
             ...conv,
             messages: index === 0 ? (messagesResponse?.data || []) : [] // Only load first conversation messages
           }));
-          
+
           setConversations(conversationsWithMessages);
           setCurrentConversationId(firstConversation.id);
         } catch (messagesError) {
@@ -698,7 +750,7 @@ export default function App() {
     }
   }, []);
 
-  const handleSend = useCallback(async (message, setValue) => {
+  const handleSend = useCallback(async (message, setValue, displayMessage = null) => {
     if (!message.trim() || !currentConversationId || !user) return;
 
     const conversation = conversations.find(c => c.id === currentConversationId);
@@ -707,14 +759,14 @@ export default function App() {
     // Clear input
     setValue("");
 
-    // Add user message
+    // Add user message (use displayMessage for chat display, full message for AI processing)
     const userMessage = {
       role: "user",
-      content: message,
+      content: displayMessage || message, // Show displayMessage in chat if provided
       created_at: new Date().toISOString()
     };
 
-    // Save user message to database
+    // Save user message to database (save the display version)
     await db.createMessage(currentConversationId, userMessage);
 
     // Update local state
@@ -729,13 +781,35 @@ export default function App() {
     });
     setConversations(updatedConversations);
 
+    // If this is the first message in the conversation, set the title immediately from it
+    try {
+      if (conversation.messages.length === 0) {
+        const firstLine = (displayMessage || message).split('\n')[0].trim();
+        const initialTitle = firstLine.length > 60 ? firstLine.slice(0, 60) + '…' : firstLine;
+        if (initialTitle) {
+          // Persist to DB
+          await db.updateConversation(currentConversationId, { title: initialTitle });
+          // Update local state immediately
+          setConversations(prev => prev.map(c =>
+            c.id === currentConversationId ? { ...c, title: initialTitle } : c
+          ));
+        }
+      }
+    } catch (titleError) {
+      console.error('Failed to set initial title from first message:', titleError);
+    }
+
     // Generate and add assistant response
     try {
-      // Prepare messages for OpenAI (include conversation history)
-      const conversationMessages = [...conversation.messages, userMessage];
-      
+      // Prepare messages for OpenAI (use full message content for AI processing)
+      const conversationMessages = [...conversation.messages, {
+        role: "user",
+        content: message, // Use full message content for AI processing
+        created_at: new Date().toISOString()
+      }];
+
       const assistantContent = await generateAssistantReply(conversationMessages);
-      
+
       const assistantMessage = {
         role: "assistant",
         content: assistantContent,
@@ -756,31 +830,20 @@ export default function App() {
         return c;
       }));
 
-      // Update conversation title if it's the first message
-      if (conversation.messages.length === 0) {
-        const newTitle = await generateChatTitle(message);
-        await db.updateConversation(currentConversationId, { title: newTitle });
-        
-        setConversations(prev => prev.map(c => {
-          if (c.id === currentConversationId) {
-            return { ...c, title: newTitle };
-          }
-          return c;
-        }));
-      }
+      // Do not auto-generate or overwrite the title here; it's set immediately above
     } catch (error) {
       console.error('Error generating assistant response:', error);
-      
+
       // Add error message to conversation
       const errorMessage = {
         role: "assistant",
         content: "Sorry, I encountered an error while processing your message. Please try again.",
         created_at: new Date().toISOString()
       };
-      
+
       // Save error message to database
       await db.createMessage(currentConversationId, errorMessage);
-      
+
       // Update local state
       setConversations(prev => prev.map(c => {
         if (c.id === currentConversationId) {
@@ -796,7 +859,7 @@ export default function App() {
 
   const handleNewChat = useCallback(async (userId = user?.id) => {
     console.log('🆕 Creating new chat - user:', !!user, 'userId:', userId, 'user.id:', user?.id);
-    
+
     if (!userId) {
       console.error('❌ Cannot create conversation: User ID is missing');
       setLoadingError('Authentication required to create conversations');
@@ -810,9 +873,10 @@ export default function App() {
       return;
     }
 
+    // Fixed: Remove 'model' field as it doesn't exist in the database
     const newConversation = {
-      title: "New Chat",
-      model: "gpt-4o-mini"
+      title: "New Chat"
+      // Removed 'model' field - this was causing the database error
     };
 
     try {
@@ -820,7 +884,7 @@ export default function App() {
       const { data: createdConv, error } = await db.createConversation(userId, newConversation);
       if (error) {
         console.error('Error creating conversation:', error);
-        
+
         // Handle specific RLS policy errors
         if (error.message?.includes('RLS') || error.message?.includes('policy')) {
           setLoadingError('Database access denied. Please check your permissions or contact support.');
@@ -832,22 +896,24 @@ export default function App() {
         return;
       }
 
+      // Add model field here for UI purposes only (not stored in database)
       const conversationWithMessages = {
         ...createdConv,
-        messages: []
+        messages: [],
+        model: "gpt-4o-mini" // Add this for UI display, but it's not stored in DB
       };
 
       setConversations(prev => [conversationWithMessages, ...prev]);
       setCurrentConversationId(createdConv.id);
-      
+
       // Save new conversation to localStorage
       if (userId) {
         localStorage.setItem(`lastConversationId_${userId}`, createdConv.id);
         console.log('💾 Saved new conversation ID to localStorage:', createdConv.id);
       }
-      
-      setSidebarOpen(false);
-      
+
+      // Do not auto-close sidebar; leave control to the fixed toggle button
+
       // Clear any previous errors on success
       setLoadingError(null);
     } catch (error) {
@@ -858,7 +924,7 @@ export default function App() {
 
   const handleSelectConversation = useCallback(async (conversationId) => {
     const conversation = conversations.find(c => c.id === conversationId);
-    
+
     // Lazy load messages if not already loaded
     if (conversation && conversation.messages.length === 0) {
       try {
@@ -866,9 +932,9 @@ export default function App() {
           () => db.getConversationMessages(conversationId),
           `Load messages for conversation ${conversationId}`
         );
-        
-        setConversations(prev => prev.map(c => 
-          c.id === conversationId 
+
+        setConversations(prev => prev.map(c =>
+          c.id === conversationId
             ? { ...c, messages: messagesResponse?.data || [] }
             : c
         ));
@@ -876,20 +942,19 @@ export default function App() {
         console.error(`Error loading messages for conversation ${conversationId}:`, error);
       }
     }
-    
+
     // Save selected conversation to localStorage
     if (user?.id) {
       localStorage.setItem(`lastConversationId_${user.id}`, conversationId);
       console.log('💾 Saved conversation ID to localStorage:', conversationId);
     }
-    
+
     setCurrentConversationId(conversationId);
-    setSidebarOpen(false);
   }, [conversations, measureAsyncOperation, user]);
 
   const handleDeleteConversation = useCallback(async (conversationId) => {
     if (conversations.length <= 1) return;
-    
+
     try {
       const { error } = await db.deleteConversation(conversationId);
       if (error) {
@@ -898,7 +963,7 @@ export default function App() {
       }
 
       setConversations(prev => prev.filter(c => c.id !== conversationId));
-      
+
       if (conversationId === currentConversationId) {
         const remainingConversations = conversations.filter(c => c.id !== conversationId);
         setCurrentConversationId(remainingConversations[0]?.id);
@@ -907,6 +972,19 @@ export default function App() {
       console.error('Error deleting conversation:', error);
     }
   }, [conversations, currentConversationId]);
+
+  const handleRenameConversation = useCallback(async (conversationId, newTitle) => {
+    try {
+      const { error } = await db.updateConversation(conversationId, { title: newTitle });
+      if (error) {
+        console.error('Error renaming conversation:', error);
+        return;
+      }
+      setConversations(prev => prev.map(c => c.id === conversationId ? { ...c, title: newTitle } : c));
+    } catch (e) {
+      console.error('Unexpected error renaming conversation:', e);
+    }
+  }, []);
 
   const handleToggleSidebar = useCallback(async () => {
     setSidebarOpen(!sidebarOpen);
@@ -919,11 +997,10 @@ export default function App() {
         localStorage.removeItem(`lastConversationId_${user.id}`);
         console.log('🗑️ Cleared saved conversation ID from localStorage');
       }
-      
+
       await signOut();
       setConversations([]);
       setCurrentConversationId(null);
-      setSidebarOpen(false);
     } catch (error) {
       console.error('Error signing out:', error);
     }
@@ -933,27 +1010,27 @@ export default function App() {
     console.log('🔄 App: Showing initial loading screen - isLoading:', isLoading);
     return (
       <ThemeProvider>
-        <div className="h-screen w-full flex items-center justify-center bg-gray-50">
+        <div className="h-screen w-full flex items-center justify-center bg-gray-50 dark:bg-gray-900">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading...</p>
-            <p className="text-xs text-gray-500 mt-2">Initial load: {isLoading ? 'Loading' : 'Done'}</p>
+            <p className="text-gray-600 dark:text-gray-300">Loading...</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">Initial load: {isLoading ? 'Loading' : 'Done'}</p>
           </div>
         </div>
       </ThemeProvider>
     );
   }
-  
+
   if (loadingError && user) {
     return (
       <ThemeProvider>
-        <div className="h-screen w-full flex items-center justify-center bg-gray-50">
-          <div className="text-center max-w-md p-6 bg-white rounded-xl shadow-lg">
+        <div className="h-screen w-full flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+          <div className="text-center max-w-md p-6 bg-white dark:bg-gray-800 rounded-xl shadow-lg">
             <div className="text-red-500 text-5xl mb-4">⚠️</div>
-            <h2 className="text-xl font-bold text-gray-800 mb-2">Error Loading Data</h2>
-            <p className="text-gray-600 mb-4">{loadingError}</p>
-            <button 
-              onClick={() => window.location.reload()} 
+            <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-2">Error Loading Data</h2>
+            <p className="text-gray-600 dark:text-gray-300 mb-4">{loadingError}</p>
+            <button
+              onClick={() => window.location.reload()}
               className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
             >
               Refresh Page
@@ -979,13 +1056,13 @@ export default function App() {
     console.log('🔄 App: Showing auth/data loading screen - authLoading:', authLoading, 'user && isLoading:', user && isLoading);
     return (
       <ThemeProvider>
-        <div className="h-screen w-full flex items-center justify-center bg-gray-50">
+        <div className="h-screen w-full flex items-center justify-center bg-gray-50 dark:bg-gray-900">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">
+            <p className="text-gray-600 dark:text-gray-300">
               {authLoading ? 'Authenticating...' : 'Loading your data...'}
             </p>
-            <p className="text-xs text-gray-500 mt-2">Auth: {authLoading ? 'Loading' : 'Done'} | Data: {isLoading ? 'Loading' : 'Done'}</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">Auth: {authLoading ? 'Loading' : 'Done'} | Data: {isLoading ? 'Loading' : 'Done'}</p>
           </div>
         </div>
       </ThemeProvider>
@@ -1001,26 +1078,51 @@ export default function App() {
       </ThemeProvider>
     );
   }
-  
+
   console.log('✅ App: Rendering main app interface');
 
   const currentConversation = conversations.find(c => c.id === currentConversationId);
 
   return (
     <ThemeProvider>
-      <div className="h-screen w-full flex bg-gray-50">
+      <div className="h-screen w-full flex bg-gray-50 dark:bg-gray-900">
+        {/* Show the opener arrow only when sidebar is closed */}
+        {!sidebarOpen && (
+          <button
+            onClick={handleToggleSidebar}
+            aria-label="Open sidebar"
+            title="Open sidebar"
+            className="fixed left-2 top-1/2 -translate-y-1/2 z-50 p-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 shadow hover:bg-gray-100 dark:hover:bg-gray-700"
+          >
+            <ChevronRight className="h-5 w-5 text-gray-900 dark:text-white" />
+          </button>
+        )}
         <ChatSidebar
           conversations={conversations}
           currentConversationId={currentConversationId}
           onSelectConversation={handleSelectConversation}
-          onNewChat={() => handleNewChat()}
+          onNewChat={() => handleNewChat(user?.id)}
           onDeleteConversation={handleDeleteConversation}
+          onRenameConversation={handleRenameConversation}
+          onClearAll={async () => {
+            try {
+              const ids = conversations.map(c => c.id);
+              for (const id of ids) {
+                await db.deleteConversation(id);
+              }
+              setConversations([]);
+              setCurrentConversationId(null);
+            } catch (e) {
+              console.error('Failed to clear all conversations', e);
+            }
+          }}
           isOpen={sidebarOpen}
           onToggle={handleToggleSidebar}
+          user={user}
         />
-        <div className="flex-1 flex flex-col min-w-0">
-          <ChatView 
-            conversation={currentConversation} 
+        <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${sidebarOpen ? 'lg:ml-80' : 'ml-0'}`}>
+          <ChatView
+            conversation={currentConversation}
             onSend={handleSend}
             onToggleSidebar={handleToggleSidebar}
             user={user}

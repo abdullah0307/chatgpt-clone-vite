@@ -261,7 +261,7 @@ export const storage = {
 
       // Upload to Supabase Storage with proper headers
       const { data, error } = await supabase.storage
-        .from('profile-images')
+        .from('profile-pictures')
         .upload(filePath, processedFile, {
           cacheControl: '3600',
           upsert: true,
@@ -275,7 +275,7 @@ export const storage = {
 
       // Get public URL
       const { data: { publicUrl } } = supabase.storage
-        .from('profile-images')
+        .from('profile-pictures')
         .getPublicUrl(data.path)
 
       return {
@@ -308,13 +308,13 @@ export const storage = {
       let filePath = imagePath;
       if (imagePath.includes('/storage/v1/object/public/')) {
         // Extract path from public URL
-        const urlParts = imagePath.split('/storage/v1/object/public/profile-images/');
+        const urlParts = imagePath.split('/storage/v1/object/public/profile-pictures/');
         if (urlParts.length > 1) {
           filePath = urlParts[1];
         }
-      } else if (imagePath.startsWith('profile-images/')) {
+      } else if (imagePath.startsWith('profile-pictures/')) {
         // Remove the bucket prefix if present
-        filePath = imagePath.replace('profile-images/', '');
+        filePath = imagePath.replace('profile-pictures/', '');
       }
       
       // Ensure the file belongs to the current user
@@ -324,7 +324,7 @@ export const storage = {
       }
       
       const { error } = await supabase.storage
-        .from('profile-images')
+        .from('profile-pictures')
         .remove([filePath])
 
       if (error) {
@@ -404,7 +404,7 @@ export const storage = {
   // Get public URL for stored image
   getPublicUrl: (path) => {
     const { data } = supabase.storage
-      .from('profile-images')
+      .from('profile-pictures')
       .getPublicUrl(path)
     return data.publicUrl
   }

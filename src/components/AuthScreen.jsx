@@ -1,356 +1,288 @@
-import React, { useState } from 'react'
-import { Eye, EyeOff, User, Mail, Lock } from 'lucide-react'
-import { useAuth } from '../hooks/useAuth'
+import React, { useState, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { supabase } from "../supabase";
 
-const AuthScreen = () => {
-  const { signIn, signUp, loading, error, clearError } = useAuth()
-  const [isLogin, setIsLogin] = useState(true)
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-    confirmPassword: '',
-    name: ''
-  })
-  const [localError, setLocalError] = useState('')
-  const [successMessage, setSuccessMessage] = useState('')
-  const [showVerification, setShowVerification] = useState(false)
-  const [verificationCode, setVerificationCode] = useState('')
-  const [userEmail, setUserEmail] = useState('')
+function evaluatePassword(pw, email) {
+  const rules = {
+    length: pw.length >= 8,
+    lower: /[a-z]/.test(pw),
+    upper: /[A-Z]/.test(pw),
+    number: /\d/.test(pw),
+    special: /[^A-Za-z0-9]/.test(pw),
+    nospace: !/\s/.test(pw),
+    notEmailPart: email
+      ? !pw.toLowerCase().includes((email.split("@")[0] || "").toLowerCase())
+      : true,
+  };
 
-  const handleInputChange = (field, value) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
-    if (localError) setLocalError('')
-    if (error) clearError()
-    if (successMessage) setSuccessMessage('')
-  }
+  const passed = Object.values(rules).filter(Boolean).length;
 
-  const validateForm = () => {
-    if (!formData.email || !formData.password) {
-      setLocalError('Please fill in all required fields')
-      return false
-    }
-    
-    if (!isLogin && !formData.name) {
-      setLocalError('Please enter your name')
-      return false
-    }
-    
-    if (!isLogin && formData.password !== formData.confirmPassword) {
-      setLocalError('Passwords do not match')
-      return false
-    }
-    
-    if (formData.password.length < 6) {
-      setLocalError('Password must be at least 6 characters')
-      return false
-    }
-    
-    return true
-  }
+  let strength = "weak";
+  if (passed >= 5 && rules.length) strength = "medium";
+  if (passed >= 7) strength = "strong";
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!validateForm()) return
+  return { strength, rules };
+}
 
-    try {
-      if (isLogin) {
-        await signIn(formData.email, formData.password)
+export default function AuthScreen() {
+  const [isLogin, setIsLogin] = useState(true);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [passwordTouched, setPasswordTouched] = useState(false);
+
+  const passwordEval = useMemo(() => evaluatePassword(password, email), [password, email]);
+  const { strength, rules } = passwordEval;
+
+  // LOGIN
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (error) {
+      if (error.message.includes("Email not confirmed") || error.message.includes("confirm")) {
+        alert("Please confirm the email first.");
       } else {
-        const result = await signUp(formData.email, formData.password, formData.name)
-        if (result.user && !result.user.email_confirmed_at) {
-          setUserEmail(formData.email)
-          setShowVerification(true)
-          setSuccessMessage(
-            `Verification email sent to ${formData.email}. Please enter the verification code below.`
-          )
-        }
+        alert("Email and password are wrong.");
       }
-    } catch (err) {
-      // Error is handled by the auth hook
+    } else {
+      alert("Successful login.");
+      console.log("User logged in:", data.user);
     }
-  }
+  };
 
-  const handleVerificationSubmit = async (e) => {
-    e.preventDefault()
-    if (!verificationCode.trim()) {
-      setLocalError('Please enter the verification code')
-      return
+  // SIGNUP
+  const handleSignup = async (e) => {
+    e.preventDefault();
+
+    // Block signup if password is not strong
+    if (strength !== "strong") {
+      setPasswordTouched(true);
+      alert("Password is weak. Please meet all checks to make it strong.");
+      return;
     }
 
-    try {
-      setLocalError('')
-      // For now, we'll show a success message and redirect back to login
-      // In a real implementation, you would verify the code with Supabase
-      setSuccessMessage('Email verified successfully! Please sign in with your credentials.')
-      setShowVerification(false)
-      setIsLogin(true)
-      setFormData({ email: userEmail, password: '', confirmPassword: '', name: '' })
-      setVerificationCode('')
-    } catch (err) {
-      setLocalError('Invalid verification code. Please try again.')
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { full_name: fullName },
+      },
+    });
+
+    if (error) {
+      if (error.message.includes("User already registered") || error.message.includes("already exists")) {
+        alert("Already exists");
+      } else {
+        alert("Email and password are wrong.");
+      }
+      return;
     }
-  }
 
-  const resendVerification = async () => {
-    try {
-      // In a real implementation, you would resend the verification email
-      setSuccessMessage(`Verification email resent to ${userEmail}`)
-    } catch (err) {
-      setLocalError('Failed to resend verification email. Please try again.')
+    if (data.user) {
+      if (data.user.identities && data.user.identities.length === 0) {
+        alert("Already exists");
+        return;
+      }
+      alert("Successfully signed up, please check your email.");
+      console.log("User signed up:", data.user);
     }
-  }
+  };
 
-  const switchMode = () => {
-    setIsLogin(!isLogin)
-    setLocalError('')
-    setSuccessMessage('')
-    clearError()
-    setFormData({ email: '', password: '', confirmPassword: '', name: '' })
-    setShowVerification(false)
-    setVerificationCode('')
-    setUserEmail('')
-  }
+  const strengthLabel =
+    strength === "strong" ? "Strong" : strength === "medium" ? "Medium" : "Weak";
 
-  const displayError = localError || error
+  const strengthWidth =
+    strength === "strong" ? "w-full" : strength === "medium" ? "w-2/3" : "w-1/3";
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-cyan-50 p-6">
-      <div className="w-full max-w-md bg-white shadow-2xl rounded-3xl overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-cyan-600 p-8 text-center">
-          <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4">
-            <User className="h-8 w-8 text-blue-600" />
+  const strengthColor =
+    strength === "strong"
+      ? "bg-green-600"
+      : strength === "medium"
+      ? "bg-yellow-500"
+      : "bg-red-500";
+
+  const Rule = ({ ok, children }) => (
+    <li className={`text-sm ${ok ? "text-green-700" : "text-red-600"} flex items-center gap-2`}>
+      <span className={`inline-block h-2 w-2 rounded-full ${ok ? "bg-green-600" : "bg-red-500"}`} />
+      {children}
+    </li>
+  );
+
+ return (
+  <div className="flex items-center justify-center h-screen bg-white px-4">
+    <div className="w-full max-w-3xl rounded-lg shadow-lg overflow-hidden bg-white border border-gray-200">
+      {/* Auth Card */}
+      <div className="flex flex-col md:flex-row h-[500px]">
+        {/* Left: Login / Sign Up */}
+        <div
+          className="w-full md:w-1/2 p-8 flex flex-col justify-center h-full"
+          style={{ color: "rgb(33, 50, 87)" }}
+        >
+          <AnimatePresence mode="wait">
+            {isLogin ? (
+              // ================== LOGIN ==================
+              <motion.div
+                key="login"
+                initial={{ opacity: 0, x: -50 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 50 }}
+                transition={{ duration: 0.4 }}
+              >
+                <h2
+                  className="text-3xl font-bold mb-4"
+                  style={{ color: "rgb(33, 50, 87)" }}
+                >
+                  Login
+                </h2>
+                <p className="text-gray-600 mb-6">Sign in to your account</p>
+                <form className="space-y-4" onSubmit={handleLogin}>
+                  <input
+                    type="email"
+                    placeholder="Email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    style={{ color: "rgb(33, 50, 87)" }}
+                    required
+                  />
+                  <input
+                    type="password"
+                    placeholder="Password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    style={{ color: "rgb(33, 50, 87)" }}
+                    required
+                  />
+
+                  {/* ✅ Login button added */}
+                  <button
+                    type="submit"
+                    className="w-full py-2 text-white rounded-lg font-semibold transition hover:opacity-90"
+                    style={{ backgroundColor: "rgb(33, 50, 87)" }}
+                  >
+                    Login
+                  </button>
+                </form>
+              </motion.div>
+            ): (
+                // ================== SIGNUP ==================
+                <motion.div
+                  key="signup"
+                  initial={{ opacity: 0, x: 50 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -50 }}
+                  transition={{ duration: 0.4 }}
+                >
+                  <h2 className="text-3xl font-bold mb-4" style={{ color: 'rgb(33, 50, 87)' }}>Sign Up</h2>
+                  <p className="text-gray-600 mb-6">Create a new account</p>
+                  <form className="space-y-4" onSubmit={handleSignup}>
+                    <input
+                      type="text"
+                      placeholder="Full Name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      style={{ color: 'rgb(33, 50, 87)' }}
+                      required
+                    />
+                    <input
+                      type="email"
+                      placeholder="Email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      style={{ color: 'rgb(33, 50, 87)' }}
+                      required
+                    />
+                    <div>
+                      <input
+                        type="password"
+                        placeholder="Password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        onBlur={() => setPasswordTouched(true)}
+                        className={`w-full px-4 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                          passwordTouched && strength === "weak" ? "border-red-500" : "border-gray-300"
+                        }`}
+                        style={{ color: 'rgb(33, 50, 87)' }}
+                        required
+                      />
+                      {/* Strength meter */}
+                      {password.length > 0 && (
+                        <div className="mt-2">
+                          <div className="h-2 w-full rounded bg-gray-200 overflow-hidden">
+                            <div className={`h-2 ${strengthWidth} ${strengthColor} transition-all`} />
+                          </div>
+                          <div className="mt-1 text-xs">
+                            <span className={`font-semibold ${strength === "weak" ? "text-red-600" : strength === "medium" ? "text-yellow-600" : "text-green-700"}`}>
+                              {strengthLabel}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                      {/* Helper / error text */}
+                      {passwordTouched && strength !== "strong" && (
+                        <div className="mt-2 text-sm">
+                          <p className="text-red-600 font-medium">Password is weak — make it stronger by meeting these checks:</p>
+                          <ul className="mt-1 grid grid-cols-1 gap-1">
+                            <Rule ok={rules.length}>At least 8 characters</Rule>
+                            <Rule ok={rules.upper}>At least 1 uppercase letter</Rule>
+                            <Rule ok={rules.number}>At least 1 number</Rule>
+                            <Rule ok={rules.special}>At least 1 special character</Rule>
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-2 text-white rounded-lg font-semibold transition hover:opacity-90 disabled:opacity-50"
+                      style={{ backgroundColor: 'rgb(33, 50, 87)' }}
+                      disabled={strength !== "strong"}
+                      aria-disabled={strength !== "strong"}
+                    >
+                      Register
+                    </button>
+                  </form>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
-          <h1 className="text-2xl font-bold text-white mb-2">
-            {showVerification ? 'Verify Your Email' : (isLogin ? 'Welcome Back' : 'Create Account')}
-          </h1>
-          <p className="text-blue-100 text-sm">
-            {showVerification ? 'Enter the verification code sent to your email' : (isLogin ? 'Sign in to continue to ChatGPT Clone' : 'Join us and start chatting')}
-          </p>
-        </div>
 
-        {/* Form */}
-        <div className="p-8">
-          {showVerification ? (
-            <form onSubmit={handleVerificationSubmit} className="space-y-6">
-              {/* Email Display */}
-              <div className="text-center">
-                <p className="text-gray-600 text-sm mb-4">
-                  We sent a verification code to:
-                </p>
-                <p className="font-semibold text-gray-800">{userEmail}</p>
-              </div>
-
-              {/* Verification Code Input */}
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Enter verification code"
-                  value={verificationCode}
-                  onChange={(e) => {
-                    setVerificationCode(e.target.value)
-                    if (localError) setLocalError('')
-                    if (error) clearError()
-                  }}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-center text-lg tracking-widest"
-                  maxLength="6"
-                  required
-                />
-              </div>
-
-              {/* Error Message */}
-              {displayError && (
-                <div className="bg-red-50 border border-red-200 rounded-xl p-3">
-                  <p className="text-sm text-red-600">{displayError}</p>
-                </div>
-              )}
-
-              {/* Success Message */}
-              {successMessage && (
-                <div className="bg-green-50 border border-green-200 rounded-xl p-3">
-                  <p className="text-sm text-green-600">{successMessage}</p>
-                </div>
-              )}
-
-              {/* Verify Button */}
+          {/* Right: Info Panel */}
+          <div className="w-full md:w-1/2 flex flex-col items-center justify-center text-center p-8 text-white h-full" style={{ backgroundColor: 'rgb(33, 50, 87)' }}>
+            <motion.div
+              key={isLogin ? "loginInfo" : "signupInfo"}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              transition={{ duration: 0.4 }}
+            >
+              <h2 className="text-3xl font-bold mb-4 text-white">
+                {isLogin ? "Sign up" : "Welcome back!"}
+              </h2>
+              <p className="mb-6 text-sm text-gray-300">
+                {isLogin
+                  ? "Click 'Register Now!' to create a new account and access the full dashboard preview."
+                  : "Already have an account? Click 'Login Now!' to sign in."}
+              </p>
               <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white py-3 rounded-xl font-semibold hover:from-blue-700 hover:to-cyan-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={() => setIsLogin(!isLogin)}
+                className="px-6 py-2 border border-white rounded-lg hover:bg-white transition font-semibold"
+                style={{ color: 'white' }}
+                onMouseEnter={(e) => (e.target.style.color = 'rgb(33, 50, 87)')}
+                onMouseLeave={(e) => (e.target.style.color = 'white')}
               >
-                {loading ? (
-                  <div className="flex items-center justify-center">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                    Verifying...
-                  </div>
-                ) : (
-                  'Verify Email'
-                )}
+                {isLogin ? "Register Now!" : "Login Now!"}
               </button>
-
-              {/* Resend Code */}
-              <div className="text-center">
-                <p className="text-gray-600 text-sm">
-                  Didn't receive the code?
-                  <button
-                    type="button"
-                    onClick={resendVerification}
-                    className="ml-2 text-blue-600 hover:text-blue-700 font-semibold transition-colors duration-200"
-                  >
-                    Resend Code
-                  </button>
-                </p>
-              </div>
-
-              {/* Back to Sign Up */}
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowVerification(false)
-                    setVerificationCode('')
-                    setSuccessMessage('')
-                    setLocalError('')
-                  }}
-                  className="text-gray-500 hover:text-gray-700 text-sm transition-colors duration-200"
-                >
-                  ← Back to Sign Up
-                </button>
-              </div>
-            </form>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Name field for signup */}
-              {!isLogin && (
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="Full Name"
-                    value={formData.name}
-                    onChange={(e) => handleInputChange('name', e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                    required={!isLogin}
-                  />
-                </div>
-              )}
-
-              {/* Email field */}
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <input
-                  type="email"
-                  placeholder="Email Address"
-                  value={formData.email}
-                  onChange={(e) => handleInputChange('email', e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                  required
-                />
-              </div>
-
-              {/* Password field */}
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Password"
-                  value={formData.password}
-                  onChange={(e) => handleInputChange('password', e.target.value)}
-                  className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
-              </div>
-
-              {/* Confirm Password field for signup */}
-              {!isLogin && (
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                  <input
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    placeholder="Confirm Password"
-                    value={formData.confirmPassword}
-                    onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
-                    className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
-                    required={!isLogin}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  >
-                    {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
-                </div>
-              )}
-
-              {/* Error Message */}
-              {displayError && (
-                <div className="bg-red-50 border border-red-200 rounded-xl p-3">
-                  <p className="text-sm text-red-600">{displayError}</p>
-                </div>
-              )}
-
-              {/* Success Message */}
-              {successMessage && (
-                <div className="bg-green-50 border border-green-200 rounded-xl p-3">
-                  <p className="text-sm text-green-600">{successMessage}</p>
-                </div>
-              )}
-
-              {/* Demo Credentials */}
-              {isLogin && (
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
-                  <p className="text-sm text-blue-600">
-                    <strong>Demo:</strong> demo@trendzact.com / demo123
-                  </p>
-                </div>
-              )}
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white py-3 rounded-xl font-semibold hover:from-blue-700 hover:to-cyan-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  <div className="flex items-center justify-center">
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                    {isLogin ? 'Signing In...' : 'Creating Account...'}
-                  </div>
-                ) : (
-                  isLogin ? 'Sign In' : 'Create Account'
-                )}
-              </button>
-
-              {/* Switch Mode */}
-              <div className="mt-6 text-center">
-                <p className="text-gray-600 text-sm">
-                  {isLogin ? "Don't have an account?" : 'Already have an account?'}
-                  <button
-                    type="button"
-                    onClick={switchMode}
-                    className="ml-2 text-blue-600 hover:text-blue-700 font-semibold transition-colors duration-200"
-                  >
-                    {isLogin ? 'Sign Up' : 'Sign In'}
-                  </button>
-                </p>
-              </div>
-            </form>
-          )}
+            </motion.div>
+          </div>
         </div>
       </div>
     </div>
-  )
+  );
 }
-
-export default AuthScreen
